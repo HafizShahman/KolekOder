@@ -14,7 +14,7 @@ class Shop extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['user_id', 'shop_name', 'initial', 'notification_sound', 'shop_address', 'color_setting', 'day_start_time', 'is_active', 'redemption_threshold', 'redemption_reward', 'operation_hours', 'tables_enabled', 'pickup_scheduling_enabled', 'pickup_slot_minutes', 'pickup_lead_minutes', 'pickup_slot_capacity', 'pay_at_counter'];
+    protected $fillable = ['user_id', 'shop_name', 'initial', 'notification_sound', 'shop_address', 'color_setting', 'day_start_time', 'is_active', 'redemption_threshold', 'redemption_reward', 'operation_hours', 'tables_enabled', 'pickup_scheduling_enabled', 'pickup_slot_minutes', 'pickup_lead_minutes', 'pickup_slot_capacity', 'pay_at_counter', 'plan_id', 'trial_ends_at'];
 
     /**
      * The API has always sent the logo as "shop_logo"; it is now the public
@@ -32,6 +32,7 @@ class Shop extends Model
         'tables_enabled' => 'boolean',
         'pickup_scheduling_enabled' => 'boolean',
         'pay_at_counter' => 'boolean',
+        'trial_ends_at' => 'date',
         'pickup_slot_minutes' => 'integer',
         'pickup_lead_minutes' => 'integer',
         'pickup_slot_capacity' => 'integer',
@@ -98,6 +99,11 @@ class Shop extends Model
     public function plan(): BelongsTo
     {
         return $this->belongsTo(Plan::class);
+    }
+
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class);
     }
 
     public function subscriptions(): HasMany

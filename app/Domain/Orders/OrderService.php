@@ -2,6 +2,7 @@
 
 namespace App\Domain\Orders;
 
+use App\Domain\Billing\SubscriptionService;
 use App\Domain\Catalog\OutOfStockException;
 use App\Domain\Catalog\StockService;
 use App\Domain\Loyalty\StampService;
@@ -113,6 +114,10 @@ class OrderService
         // A pre-order for a later pickup slot is allowed while the shop is closed.
         if ($shop->isClosed() && empty($data['pickup_at'])) {
             throw new ShopClosedException;
+        }
+
+        if (! app(SubscriptionService::class)->state($shop)->usable()) {
+            throw ValidationException::withMessages(['shop' => "{$shop->shop_name} is not taking orders right now."]);
         }
 
         // Online payment holds the order from the shop until it is paid.

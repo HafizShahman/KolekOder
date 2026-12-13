@@ -2,6 +2,7 @@
 
 namespace App\Domain\Staff;
 
+use App\Domain\Billing\PlanLimits;
 use App\Models\Order;
 use App\Models\Shop;
 use App\Models\ShopStaff;
@@ -18,10 +19,10 @@ use Illuminate\Support\Str;
  */
 class StaffService
 {
-    /** Seats per shop until plans (Phase 4) set their own limits. */
-    public function seatLimit(Shop $shop): int
+    /** Seats (owner included) from the shop's plan; null = unlimited. */
+    public function seatLimit(Shop $shop): ?int
     {
-        return (int) config('kolekoder.staff_seats', 5);
+        return app(PlanLimits::class)->seats($shop);
     }
 
     public function seatsUsed(Shop $shop): int
@@ -181,8 +182,11 @@ class StaffService
 
     private function assertSeatFree(Shop $shop): void
     {
-        if ($this->seatsUsed($shop) >= $this->seatLimit($shop)) {
-            throw new StaffException("All {$this->seatLimit($shop)} staff seats are in use. Turn someone's access off first.");
+        $limit = $this->seatLimit($shop);
+        if ($limit !== null && $this->seatsUsed($shop) >= $limit) {
+            throw new StaffException($limit <= 1
+                ? 'Your plan is for the owner only. Upgrade in Billing to add staff.'
+                : "All {$limit} staff seats are in use. Turn someone's access off first, or upgrade in Billing.");
         }
     }
 

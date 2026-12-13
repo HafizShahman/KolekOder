@@ -5,9 +5,11 @@
         "subscription": {
             "amount": "int",
             "created_at": "string",
+            "grace_until": "string",
             "id": "int",
             "notes": "string",
             "payment_date": "string",
+            "plan_id": "null",
             "shop_id": "int",
             "status": "string",
             "updated_at": "string",

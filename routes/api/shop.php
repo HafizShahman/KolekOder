@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Shop\BillingController;
 use App\Http\Controllers\Shop\CatalogController;
 use App\Http\Controllers\Shop\CustomerController;
 use App\Http\Controllers\Shop\DashboardController;
@@ -14,7 +15,8 @@ use Illuminate\Support\Facades\Route;
 
 // ─── Shop owner and staff ────────────────────────────────────
 // shop.can: active member of the shop; shop.can:<permission>: role allows it.
-Route::middleware(['auth:sanctum', 'role:shop', 'shop.can'])->prefix('shop')->group(function () {
+Route::middleware(['auth:sanctum', 'role:shop', 'shop.can', 'subscribed'])->prefix('shop')->group(function () {
+    Route::get('/billing/status', [BillingController::class, 'status']);
     Route::get('/dashboard', [DashboardController::class, 'apiIndex']);
     Route::get('/settings', [SettingController::class, 'apiIndex']);
     Route::get('/settings/user', [SettingController::class, 'apiUserSettings']);
@@ -27,7 +29,7 @@ Route::middleware(['auth:sanctum', 'role:shop', 'shop.can'])->prefix('shop')->gr
         Route::post('orders/archive', [OrderController::class, 'apiArchive']);
         Route::get('orders/archived', [OrderController::class, 'apiArchivedIndex']);
         Route::get('orders/archived/day/{date}', [OrderController::class, 'apiArchivedDayDetail']);
-        Route::get('orders/board', [OrderController::class, 'board']);
+        Route::get('orders/board', [OrderController::class, 'board'])->middleware('plan:kds');
         Route::get('orders/create', [OrderController::class, 'apiCreate']);
         Route::post('orders', [OrderController::class, 'apiStore']);
         Route::post('vouchers/check', [LoyaltyController::class, 'checkVoucher']);
@@ -74,7 +76,7 @@ Route::middleware(['auth:sanctum', 'role:shop', 'shop.can'])->prefix('shop')->gr
     Route::middleware('shop.can:manage_loyalty')->group(function () {
         Route::get('/loyalty', [LoyaltyController::class, 'show']);
         Route::put('/loyalty/reward', [LoyaltyController::class, 'updateReward']);
-        Route::put('/loyalty/tiers', [LoyaltyController::class, 'updateTiers']);
+        Route::put('/loyalty/tiers', [LoyaltyController::class, 'updateTiers'])->middleware('plan:customer_tiers');
         Route::post('/promos', [LoyaltyController::class, 'storePromo']);
         Route::put('/promos/{promo}', [LoyaltyController::class, 'updatePromo']);
         Route::delete('/promos/{promo}', [LoyaltyController::class, 'destroyPromo']);
@@ -87,10 +89,14 @@ Route::middleware(['auth:sanctum', 'role:shop', 'shop.can'])->prefix('shop')->gr
         Route::put('/settings/ordering', [OrderingController::class, 'update']);
         Route::get('/settings/payments', [PaymentSettingsController::class, 'show']);
         Route::put('/settings/payments', [PaymentSettingsController::class, 'update']);
-        Route::post('/settings/tables', [OrderingController::class, 'store']);
+        Route::post('/settings/tables', [OrderingController::class, 'store'])->middleware('plan:tables');
         Route::put('/settings/tables/{table}', [OrderingController::class, 'updateTable']);
         Route::post('/settings/tables/{table}/rotate', [OrderingController::class, 'rotate']);
         Route::delete('/settings/tables/{table}', [OrderingController::class, 'destroy']);
+
+        Route::get('/billing', [BillingController::class, 'show']);
+        Route::put('/billing/plan', [BillingController::class, 'changePlan']);
+        Route::post('/billing/invoices/{invoice}/pay', [BillingController::class, 'pay']);
 
         Route::get('/staff', [StaffController::class, 'index']);
         Route::post('/staff', [StaffController::class, 'store']);

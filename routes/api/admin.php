@@ -17,6 +17,9 @@ Route::middleware(['auth:sanctum', 'role:system_owner'])->prefix('admin')->group
 
     Route::get('/tenants/{shop}/subscriptions', [SubscriptionController::class, 'apiIndex']);
     Route::post('/tenants/{shop}/subscriptions', [SubscriptionController::class, 'apiStore']);
+    Route::put('/tenants/{shop}/plan', [SubscriptionController::class, 'changePlan']);
+    Route::get('/tenants/{shop}/invoices', [SubscriptionController::class, 'invoices']);
+    Route::post('/invoices/{invoice}/paid', [SubscriptionController::class, 'markPaid']);
 
     Route::get('/plans', [PlanController::class, 'index']);
     Route::post('/plans', [PlanController::class, 'store']);

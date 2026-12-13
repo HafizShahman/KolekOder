@@ -2,14 +2,17 @@
 
 namespace App\Domain\Payments;
 
+use App\Domain\Billing\SubscriptionService;
 use App\Domain\Orders\OrderService;
 use App\Domain\Orders\OrderStatus;
 use App\Events\NewOrderReceived;
 use App\Events\OrderStatusUpdated;
+use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Shop;
 use App\Models\ShopPaymentAccount;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -71,6 +74,35 @@ class PaymentService
         return $payment;
     }
 
+    /** A KolekOder plan invoice, paid to the platform's Billplz account. */
+    public function startForInvoice(Invoice $invoice, User $payer): Payment
+    {
+        $credentials = GatewayCredentials::platform() ?? throw ValidationException::withMessages(['payment' => 'Online payment for invoices is not set up yet. Please pay by bank transfer.']);
+
+        $payment = Payment::create([
+            'shop_id' => $invoice->shop_id,
+            'invoice_id' => $invoice->id,
+            'gateway' => 'billplz',
+            'amount' => $invoice->amount,
+            'method' => 'online',
+        ]);
+
+        $bill = $this->gateway->createBill($credentials, [
+            'amount' => (float) $invoice->amount,
+            'name' => $invoice->shop->shop_name,
+            'email' => $payer->email,
+            'mobile' => self::mobile($payer->phone),
+            'description' => "KolekOder {$invoice->plan?->name} plan, invoice {$invoice->number}",
+            'reference' => $invoice->number,
+            'callback_url' => url("/api/payments/billplz/{$payment->id}/callback"),
+            'redirect_url' => url("/api/payments/billplz/{$payment->id}/return"),
+            'bank_code' => null,
+        ]);
+        $payment->update(['ref' => $bill->ref, 'url' => $bill->url]);
+
+        return $payment;
+    }
+
     /** Billplz's server-to-server POST. False when the signature does not match. */
     public function handleCallback(Payment $payment, array $params): bool
     {
@@ -93,8 +125,11 @@ class PaymentService
             $this->markPaid($payment, ['return' => $data]);
         }
 
-        $order = $payment->order()->with('shop:id,initial')->first();
         $base = rtrim(config('app.frontend_url'), '/');
+        if ($payment->invoice_id) {
+            return "{$base}/shop/billing?payment=".($payment->fresh()->status === 'paid' ? 'paid' : 'unpaid');
+        }
+        $order = $payment->order()->with('shop:id,initial')->first();
 
         return $order
             ? "{$base}/order/{$order->shop->initial}/status/{$order->id}?payment=".($payment->fresh()->status === 'paid' ? 'paid' : 'unpaid')
@@ -110,6 +145,12 @@ class PaymentService
                 return null;
             }
             $locked->update(['status' => 'paid', 'paid_at' => now(), 'payload' => $payload]);
+
+            if ($locked->invoice_id) {
+                app(SubscriptionService::class)->markInvoicePaid(Invoice::findOrFail($locked->invoice_id), "Billplz {$locked->ref}");
+
+                return null;
+            }
 
             $order = Order::whereKey($locked->order_id)->lockForUpdate()->first();
             if (! $order) {
@@ -168,9 +209,11 @@ class PaymentService
 
     private function signed(Payment $payment, array $params): bool
     {
-        $account = ShopPaymentAccount::where('shop_id', $payment->shop_id)->first();
+        $credentials = $payment->invoice_id
+            ? GatewayCredentials::platform()
+            : (($account = ShopPaymentAccount::where('shop_id', $payment->shop_id)->first()) ? GatewayCredentials::forShop($account) : null);
 
-        return $account && $this->gateway->signatureValid(GatewayCredentials::forShop($account), $params);
+        return $credentials && $this->gateway->signatureValid($credentials, $params);
     }
 
     /** Billplz wants 60123456789: digits with the country code. */

@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Middleware\EnsurePlanAllows;
+use App\Http\Middleware\EnsureSubscriptionActive;
 use App\Http\Middleware\RoleMiddleware;
 use App\Http\Middleware\ShopAccess;
 use Illuminate\Foundation\Application;
@@ -24,6 +26,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => RoleMiddleware::class,
             'shop.can' => ShopAccess::class,
+            'subscribed' => EnsureSubscriptionActive::class,
+            'plan' => EnsurePlanAllows::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

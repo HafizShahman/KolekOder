@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Billing\SubscriptionService;
 use App\Domain\Notifications\WebPushCrypto;
 use App\Domain\Orders\OrderService;
 use App\Domain\Payments\PaymentService;
@@ -23,3 +24,10 @@ Artisan::command('payments:expire', function (PaymentService $payments, OrderSer
 })->purpose('Cancel online orders that were not paid in time');
 
 Schedule::command('payments:expire')->everyFiveMinutes()->withoutOverlapping();
+
+Artisan::command('billing:run', function (SubscriptionService $subscriptions) {
+    $r = $subscriptions->runBilling();
+    $this->info("{$r['issued']} invoices issued, {$r['reminded']} reminders sent.");
+})->purpose('Issue plan invoices and send payment reminders');
+
+Schedule::command('billing:run')->dailyAt('08:00')->withoutOverlapping();

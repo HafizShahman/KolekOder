@@ -11,20 +11,28 @@ class ShopSubscription extends Model
 
     protected $fillable = [
         'shop_id',
+        'plan_id',
         'amount',
         'payment_date',
         'valid_until',
+        'grace_until',
         'status',
-        'notes'
+        'notes',
     ];
 
     protected $casts = [
         'payment_date' => 'date',
         'valid_until' => 'date',
+        'grace_until' => 'date',
     ];
 
     public function shop()
     {
         return $this->belongsTo(Shop::class);
+    }
+
+    public function plan()
+    {
+        return $this->belongsTo(Plan::class);
     }
 }

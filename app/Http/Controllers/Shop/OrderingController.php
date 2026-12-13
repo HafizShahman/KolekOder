@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Shop;
 
+use App\Domain\Billing\PlanLimits;
 use App\Domain\Ordering\TableService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Shop\OrderingSettingsRequest;
@@ -23,6 +24,10 @@ class OrderingController extends Controller
 
     public function update(OrderingSettingsRequest $request)
     {
+        if ($request->boolean('tables_enabled') && ! app(PlanLimits::class)->allows($request->user()->shop, 'tables')) {
+            return response()->json(['message' => 'Table ordering is not on your plan. Upgrade in Billing.', 'code' => 'plan_limit', 'feature' => 'tables'], 403);
+        }
+
         $shop = $this->tables->updateSettings($request->user()->shop, $request->validated());
 
         return response()->json(['message' => 'Ordering settings saved.'] + $this->payload($shop));
