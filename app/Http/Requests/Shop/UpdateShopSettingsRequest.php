@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Shop;
 
+use App\Models\Shop;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateShopSettingsRequest extends FormRequest
 {
@@ -19,6 +21,7 @@ class UpdateShopSettingsRequest extends FormRequest
             'operation_hours' => 'nullable|string',
             'closures' => 'nullable|string|max:10000',
             'phone' => 'nullable|string|max:20',
+            'business_type' => ['nullable', Rule::in(Shop::BUSINESS_TYPES)],
             'notification_sound' => 'nullable|file|mimes:mp3,wav,ogg,m4a,aac|max:2048',
         ];
     }

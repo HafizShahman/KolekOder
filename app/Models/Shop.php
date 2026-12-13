@@ -15,7 +15,9 @@ class Shop extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['user_id', 'shop_name', 'initial', 'notification_sound', 'shop_address', 'color_setting', 'day_start_time', 'is_active', 'redemption_threshold', 'redemption_reward', 'operation_hours', 'tables_enabled', 'pickup_scheduling_enabled', 'pickup_slot_minutes', 'pickup_lead_minutes', 'pickup_slot_capacity', 'pay_at_counter', 'plan_id', 'trial_ends_at', 'closures', 'phone'];
+    protected $fillable = ['user_id', 'shop_name', 'initial', 'notification_sound', 'shop_address', 'color_setting', 'day_start_time', 'is_active', 'redemption_threshold', 'redemption_reward', 'operation_hours', 'tables_enabled', 'pickup_scheduling_enabled', 'pickup_slot_minutes', 'pickup_lead_minutes', 'pickup_slot_capacity', 'pay_at_counter', 'plan_id', 'trial_ends_at', 'closures', 'phone', 'business_type', 'grace_extended_until', 'onboarded_at'];
+
+    public const BUSINESS_TYPES = ['food_beverage', 'bakery_cafe', 'retail', 'services', 'other'];
 
     /**
      * The API has always sent the logo as "shop_logo"; it is now the public
@@ -34,6 +36,8 @@ class Shop extends Model
         'pickup_scheduling_enabled' => 'boolean',
         'pay_at_counter' => 'boolean',
         'trial_ends_at' => 'date',
+        'grace_extended_until' => 'date',
+        'onboarded_at' => 'datetime',
         'closures' => 'array',
         'pickup_slot_minutes' => 'integer',
         'pickup_lead_minutes' => 'integer',

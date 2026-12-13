@@ -72,6 +72,10 @@ class SubscriptionService
         // Grace counts from the end of the paid period, or of the trial.
         $ended = $paidThrough && (! $trial || $paidThrough->gte($trial)) ? $paidThrough : $trial;
         $grace = $latest?->grace_until && $latest->valid_until->eq($ended) ? $latest->grace_until : $ended?->copy()->addDays($this->graceDays());
+        $extended = $shop->grace_extended_until;
+        if ($extended && (! $grace || $extended->gt($grace))) {
+            $grace = $extended;
+        }
 
         return $grace && $grace->gte($today)
             ? new SubscriptionState(SubscriptionState::PAST_DUE, $paidThrough, $grace, $trial)
@@ -224,10 +228,42 @@ class SubscriptionService
                 'notes' => $note ?? "Invoice {$locked->number}",
             ]);
             $locked->update(['status' => Invoice::PAID, 'paid_at' => now(), 'subscription_id' => $sub->id, 'period_start' => $start, 'period_end' => $end]);
+            $locked->shop->update(['grace_extended_until' => null]);
             app(Audit::class)->record('paid invoice', "{$locked->number} · RM ".number_format((float) $locked->amount, 2).' · paid through '.$end->format('j M Y').($note ? " · {$note}" : ''), $locked->shop_id, $locked);
 
             return $sub;
         });
+    }
+
+    /** Admin: more days before a shop that has not paid is suspended. */
+    public function extendGrace(Shop $shop, int $days): SubscriptionState
+    {
+        $state = $this->state($shop);
+        if (! in_array($state->status, [SubscriptionState::PAST_DUE, SubscriptionState::SUSPENDED], true)) {
+            throw ValidationException::withMessages(['days' => 'Only a shop that is overdue or suspended can get more grace.']);
+        }
+        $from = $state->graceUntil && $state->graceUntil->gte(today()) ? $state->graceUntil : today();
+        $shop->update(['grace_extended_until' => $from->copy()->addDays($days)]);
+        app(Audit::class)->record('updated plan', "Grace extended by {$days} days, until ".$shop->grace_extended_until->format('j M Y'), $shop);
+
+        return $this->state($shop->fresh());
+    }
+
+    /** Admin: email the owner about the open invoice now (one is issued if needed). */
+    public function sendReminder(Shop $shop): Invoice
+    {
+        if (! $shop->plan || (float) $shop->plan->price <= 0) {
+            throw ValidationException::withMessages(['shop' => 'This shop is not on a paid plan.']);
+        }
+        $open = $shop->invoices()->where('status', Invoice::OPEN)->orderBy('period_start')->first();
+        if (! $open) {
+            $end = $this->periodEnd($shop);
+            $open = $this->issue($shop, $end && $end->gte(today()) ? $end->copy()->addDay() : today());
+        }
+        $this->remind($shop, $open);
+        app(Audit::class)->record('updated plan', "Reminder sent for {$open->number}", $shop, $open);
+
+        return $open;
     }
 
     private function remind(Shop $shop, Invoice $invoice): void

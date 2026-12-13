@@ -11,6 +11,7 @@
                 "notes": "null",
                 "phone": "string",
                 "shop": {
+                    "business_type": "null",
                     "closures": "null",
                     "color_setting": {
                         "primary": "string",
@@ -23,6 +24,7 @@
                     "initial": "string",
                     "is_active": "bool",
                     "notification_sound": "null",
+                    "onboarded_at": "null",
                     "operation_hours": "null",
                     "pay_at_counter": "bool",
                     "phone": "null",

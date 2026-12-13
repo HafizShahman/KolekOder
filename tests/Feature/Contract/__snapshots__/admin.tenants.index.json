@@ -5,6 +5,7 @@
             "current_page": "int",
             "data": [
                 {
+                    "business_type": "null",
                     "closures": "null",
                     "color_setting": {
                         "primary": "string",
@@ -18,6 +19,7 @@
                     "initial": "string",
                     "is_active": "bool",
                     "notification_sound": "null",
+                    "onboarded_at": "null",
                     "operation_hours": "null",
                     "orders_count": "int",
                     "pay_at_counter": "bool",

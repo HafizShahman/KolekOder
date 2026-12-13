@@ -19,7 +19,7 @@ class ShopSettingsService
     public function updateDetails(Shop $shop, array $data, ?UploadedFile $logo = null, ?UploadedFile $sound = null): Shop
     {
         $attributes = array_intersect_key($data, array_flip([
-            'shop_name', 'initial', 'shop_address', 'phone', 'day_start_time', 'redemption_threshold', 'redemption_reward',
+            'shop_name', 'initial', 'shop_address', 'phone', 'business_type', 'day_start_time', 'redemption_threshold', 'redemption_reward',
         ]));
 
         if (array_key_exists('closures', $data)) {

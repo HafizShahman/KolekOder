@@ -9,6 +9,7 @@
             "name": "string",
             "role": "string",
             "shop": {
+                "business_type": "null",
                 "closures": "null",
                 "color_setting": {
                     "primary": "string",
@@ -20,6 +21,7 @@
                 "id": "int",
                 "initial": "string",
                 "is_active": "bool",
+                "onboarded_at": "null",
                 "operation_hours": [
                     {
                         "day": "int",

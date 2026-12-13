@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AuditController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\PlanController;
+use App\Http\Controllers\Admin\PlatformController;
 use App\Http\Controllers\Admin\SubscriptionController;
 use App\Http\Controllers\Admin\TenantController;
 use Illuminate\Support\Facades\Route;
@@ -10,6 +11,15 @@ use Illuminate\Support\Facades\Route;
 // ─── System owner (platform admin) ───────────────────────────
 Route::middleware(['auth:sanctum', 'role:system_owner'])->prefix('admin')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'apiIndex']);
+
+    // Design A screens (the routes above and below stay for the current app).
+    Route::get('/overview', [PlatformController::class, 'overview']);
+    Route::get('/shops', [PlatformController::class, 'tenants']);
+    Route::get('/shops/export', [PlatformController::class, 'export']);
+    Route::get('/shops/{shop}', [PlatformController::class, 'show']);
+    Route::post('/shops/{shop}/grace', [PlatformController::class, 'extendGrace']);
+    Route::post('/shops/{shop}/remind', [PlatformController::class, 'remind']);
+    Route::put('/shops/{shop}/type', [PlatformController::class, 'setType']);
 
     Route::get('/tenants', [TenantController::class, 'apiIndex']);
     Route::post('/tenants', [TenantController::class, 'apiCreate']);
