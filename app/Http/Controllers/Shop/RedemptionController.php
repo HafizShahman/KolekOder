@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Shop;
 
+use App\Domain\Loyalty\PromoEngine;
 use App\Domain\Loyalty\RedemptionService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Shop\RedemptionCodeRequest;
@@ -33,6 +34,8 @@ class RedemptionController extends Controller
             'customer' => new CustomerResource($redemption->customer),
             'reward' => $shop->redemption_reward,
             'points_used' => $redemption->points_used,
+            'balance_after' => max(0, $redemption->customer->collect_points - $redemption->points_used),
+            'tier' => app(PromoEngine::class)->tierFor($redemption->customer)?->name,
             'expires_in' => max(0, now()->diffInSeconds($redemption->expires_at, false)),
         ]);
     }
@@ -49,7 +52,7 @@ class RedemptionController extends Controller
         }
 
         $this->authorize('apply', $redemption);
-        $redemption = $this->redemptions->apply($redemption, $request->validated('order_id'));
+        $redemption = $this->redemptions->apply($redemption, $request->validated('order_id'), $request->user());
 
         return response()->json([
             'message' => 'Redemption applied successfully!',
@@ -63,7 +66,7 @@ class RedemptionController extends Controller
      */
     public function apiIndex(Request $request)
     {
-        $redemptions = Redemption::with(['customer', 'order'])
+        $redemptions = Redemption::with(['customer', 'order', 'applier'])
             ->where('shop_id', $request->user()->shop->id)
             ->latest()
             ->paginate(20);

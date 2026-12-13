@@ -3,6 +3,7 @@
     "shape": {
         "redemptions": [
             {
+                "applied_by": "null",
                 "created_at": "string",
                 "customer_id": "int",
                 "expires_at": "string",

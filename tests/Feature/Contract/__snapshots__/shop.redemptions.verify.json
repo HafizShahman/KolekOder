@@ -1,6 +1,7 @@
 {
     "status": 200,
     "shape": {
+        "balance_after": "int",
         "customer": {
             "collect_points": "int",
             "created_at": "string",
@@ -15,6 +16,7 @@
         "expires_in": "int",
         "points_used": "int",
         "redemption": {
+            "applied_by": "null",
             "created_at": "string",
             "customer": {
                 "collect_points": "int",
@@ -38,6 +40,7 @@
             "updated_at": "string"
         },
         "reward": "string",
+        "tier": "null",
         "valid": "bool"
     }
 }

@@ -3,6 +3,7 @@
     "shape": {
         "message": "string",
         "redemption": {
+            "applied_by": "int",
             "created_at": "string",
             "customer": {
                 "collect_points": "int",

@@ -71,10 +71,10 @@ class RedemptionService
     }
 
     /** Mark the code used and spend the customer's stamps (never below zero). */
-    public function apply(Redemption $redemption, ?int $orderId = null): Redemption
+    public function apply(Redemption $redemption, ?int $orderId = null, ?User $actor = null): Redemption
     {
-        DB::transaction(function () use ($redemption, $orderId) {
-            $redemption->update(['status' => 'used', 'order_id' => $orderId]);
+        DB::transaction(function () use ($redemption, $orderId, $actor) {
+            $redemption->update(['status' => 'used', 'order_id' => $orderId, 'applied_by' => $actor?->id]);
 
             $customer = $redemption->customer;
             $customer->update(['collect_points' => max(0, $customer->collect_points - $redemption->points_used)]);

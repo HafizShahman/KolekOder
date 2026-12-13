@@ -5,6 +5,8 @@
             "current_page": "int",
             "data": [
                 {
+                    "applied_by": "null",
+                    "applier": "null",
                     "created_at": "string",
                     "customer": {
                         "collect_points": "int",

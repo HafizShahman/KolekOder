@@ -79,7 +79,7 @@ class PromoEngine
 
     public function tierFor(Customer $customer, ?int $yearly = null): ?LoyaltyTier
     {
-        $tiers = $customer->shop->loyaltyTiers;
+        $tiers = $this->tiers($customer);
         if ($tiers->isEmpty()) {
             return null;
         }
@@ -93,7 +93,7 @@ class PromoEngine
     {
         $yearly = $this->yearlyStamps($customer);
         $tier = $this->tierFor($customer, $yearly);
-        $next = $customer->shop->loyaltyTiers->first(fn ($t) => $t->min_stamps > $yearly);
+        $next = $this->tiers($customer)->first(fn ($t) => $t->min_stamps > $yearly);
 
         return ['tier' => $tier, 'next' => $next, 'yearly' => $yearly];
     }
@@ -105,6 +105,12 @@ class PromoEngine
 
         return $shop->promos()->where('type', '!=', 'voucher')->where('is_active', true)->get()
             ->filter(fn ($p) => $p->runsOn($at))->values();
+    }
+
+    /** Loaded without touching $customer->shop, so resources do not pick the shop up. */
+    private function tiers(Customer $customer)
+    {
+        return LoyaltyTier::where('shop_id', $customer->shop_id)->orderBy('min_stamps')->get();
     }
 
     private function hasEarlierCompletedOrder(Customer $customer, Order $order): bool
