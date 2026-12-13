@@ -61,6 +61,7 @@
                     "promos_applied": "null",
                     "ready_at": "null",
                     "shop": {
+                        "closures": "null",
                         "color_setting": {
                             "primary": "string",
                             "secondary": "null",
@@ -73,10 +74,13 @@
                         "is_active": "bool",
                         "notification_sound": "null",
                         "operation_hours": "null",
+                        "pay_at_counter": "bool",
+                        "phone": "null",
                         "pickup_lead_minutes": "int",
                         "pickup_scheduling_enabled": "bool",
                         "pickup_slot_capacity": "null",
                         "pickup_slot_minutes": "int",
+                        "plan_id": "null",
                         "redemption_reward": "string",
                         "redemption_threshold": "int",
                         "shop_address": "string",

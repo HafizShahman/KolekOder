@@ -7,6 +7,7 @@
         },
         "promos": [],
         "shop": {
+            "closures": "null",
             "color_setting": {
                 "primary": "string",
                 "secondary": "null",
@@ -17,6 +18,7 @@
             "initial": "string",
             "is_active": "bool",
             "operation_hours": "null",
+            "phone": "null",
             "pickup_scheduling_enabled": "bool",
             "redemption_reward": "string",
             "redemption_threshold": "int",

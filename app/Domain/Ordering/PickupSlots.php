@@ -113,11 +113,11 @@ class PickupSlots
     {
         $day = Carbon::instance($date)->startOfDay();
 
-        if (empty($shop->operation_hours)) {
+        if (empty($shop->operation_hours) && ! $shop->closureOn($day)) {
             return [$day->copy(), $day->copy()->endOfDay()];
         }
 
-        $conf = $shop->getOperationHoursForDay($day->dayOfWeek);
+        $conf = $shop->hoursForDate($day);
         if (! $conf || ($conf['is_closed'] ?? false) || empty($conf['start_time'])) {
             return null;
         }

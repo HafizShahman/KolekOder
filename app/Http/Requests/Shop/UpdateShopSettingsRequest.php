@@ -17,6 +17,8 @@ class UpdateShopSettingsRequest extends FormRequest
             'redemption_threshold' => 'nullable|integer|min:1|max:9999',
             'redemption_reward' => 'nullable|string|max:255',
             'operation_hours' => 'nullable|string',
+            'closures' => 'nullable|string|max:10000',
+            'phone' => 'nullable|string|max:20',
             'notification_sound' => 'nullable|file|mimes:mp3,wav,ogg,m4a,aac|max:2048',
         ];
     }

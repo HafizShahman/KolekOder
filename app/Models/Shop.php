@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Domain\Catalog\ShopLogo;
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -14,7 +15,7 @@ class Shop extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['user_id', 'shop_name', 'initial', 'notification_sound', 'shop_address', 'color_setting', 'day_start_time', 'is_active', 'redemption_threshold', 'redemption_reward', 'operation_hours', 'tables_enabled', 'pickup_scheduling_enabled', 'pickup_slot_minutes', 'pickup_lead_minutes', 'pickup_slot_capacity', 'pay_at_counter', 'plan_id', 'trial_ends_at'];
+    protected $fillable = ['user_id', 'shop_name', 'initial', 'notification_sound', 'shop_address', 'color_setting', 'day_start_time', 'is_active', 'redemption_threshold', 'redemption_reward', 'operation_hours', 'tables_enabled', 'pickup_scheduling_enabled', 'pickup_slot_minutes', 'pickup_lead_minutes', 'pickup_slot_capacity', 'pay_at_counter', 'plan_id', 'trial_ends_at', 'closures', 'phone'];
 
     /**
      * The API has always sent the logo as "shop_logo"; it is now the public
@@ -33,6 +34,7 @@ class Shop extends Model
         'pickup_scheduling_enabled' => 'boolean',
         'pay_at_counter' => 'boolean',
         'trial_ends_at' => 'date',
+        'closures' => 'array',
         'pickup_slot_minutes' => 'integer',
         'pickup_lead_minutes' => 'integer',
         'pickup_slot_capacity' => 'integer',
@@ -138,22 +140,52 @@ class Shop extends Model
         return null;
     }
 
+    /** A closure or special hours set for that date, if any. */
+    public function closureOn(CarbonInterface $date): ?array
+    {
+        $day = $date->toDateString();
+        foreach ($this->closures ?? [] as $c) {
+            if (($c['date'] ?? null) === $day) {
+                return $c;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Hours for a calendar date: a closure (closed, or its special hours)
+     * wins over the weekly hours. Shops without weekly hours are open all day.
+     */
+    public function hoursForDate(CarbonInterface $date): ?array
+    {
+        if ($closure = $this->closureOn($date)) {
+            return empty($closure['start_time'])
+                ? ['is_closed' => true]
+                : ['is_closed' => false, 'start_time' => $closure['start_time'], 'end_time' => $closure['end_time'] ?? '23:59'];
+        }
+        if (empty($this->operation_hours)) {
+            return ['is_closed' => false, 'start_time' => '00:00', 'end_time' => '23:59'];
+        }
+
+        return $this->getOperationHoursForDay($date->dayOfWeek);
+    }
+
     /**
      * Check if the shop is closed at the given datetime (defaults to now).
      */
     public function isClosed(?Carbon $date = null): bool
     {
         $now = $date ?: now();
-        $hours = $this->operation_hours;
 
-        if (empty($hours)) {
+        if (empty($this->operation_hours) && empty($this->closures)) {
             return false;
         }
 
         // Shop is open if $now falls within yesterday's or today's active shift
         // Yesterday's shift check
         $yesterday = $now->copy()->subDay();
-        $yesterdayConf = $this->getOperationHoursForDay($yesterday->dayOfWeek);
+        $yesterdayConf = $this->hoursForDate($yesterday);
         if ($yesterdayConf && ! ($yesterdayConf['is_closed'] ?? false)) {
             $yStart = Carbon::parse($yesterday->toDateString().' '.($yesterdayConf['start_time'] ?? '00:00'));
             $yEnd = Carbon::parse($yesterday->toDateString().' '.($yesterdayConf['end_time'] ?? '23:59'));
@@ -166,7 +198,7 @@ class Shop extends Model
         }
 
         // Today's shift check
-        $todayConf = $this->getOperationHoursForDay($now->dayOfWeek);
+        $todayConf = $this->hoursForDate($now);
         if ($todayConf && ! ($todayConf['is_closed'] ?? false)) {
             $tStart = Carbon::parse($now->toDateString().' '.($todayConf['start_time'] ?? '00:00'));
             $tEnd = Carbon::parse($now->toDateString().' '.($todayConf['end_time'] ?? '23:59'));
@@ -207,7 +239,7 @@ class Shop extends Model
 
         // Check if we are in yesterday's shift
         $yesterday = $now->copy()->subDay();
-        $yesterdayConf = $this->getOperationHoursForDay($yesterday->dayOfWeek);
+        $yesterdayConf = $this->hoursForDate($yesterday);
         if ($yesterdayConf && ! ($yesterdayConf['is_closed'] ?? false)) {
             $yStart = Carbon::parse($yesterday->toDateString().' '.($yesterdayConf['start_time'] ?? '00:00'));
             $yEnd = Carbon::parse($yesterday->toDateString().' '.($yesterdayConf['end_time'] ?? '23:59'));
@@ -220,7 +252,7 @@ class Shop extends Model
         }
 
         // Check if we are in today's shift
-        $todayConf = $this->getOperationHoursForDay($now->dayOfWeek);
+        $todayConf = $this->hoursForDate($now);
         if ($todayConf && ! ($todayConf['is_closed'] ?? false)) {
             $tStart = Carbon::parse($now->toDateString().' '.($todayConf['start_time'] ?? '00:00'));
             $tEnd = Carbon::parse($now->toDateString().' '.($todayConf['end_time'] ?? '23:59'));
