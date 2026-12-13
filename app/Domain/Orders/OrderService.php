@@ -11,6 +11,7 @@ use App\Domain\Ordering\PickupSlots;
 use App\Domain\Ordering\TableService;
 use App\Events\NewOrderReceived;
 use App\Events\OrderStatusUpdated;
+use App\Jobs\SendPush;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -19,6 +20,7 @@ use App\Models\Shop;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Placing orders and moving them through their statuses.
@@ -161,7 +163,8 @@ class OrderService
     {
         $status = $status instanceof OrderStatus ? $status : OrderStatus::from($status);
 
-        DB::transaction(function () use ($order, $status, $actor) {
+        $from = null;
+        DB::transaction(function () use ($order, $status, $actor, &$from) {
             $locked = Order::whereKey($order->getKey())->lockForUpdate()->first();
             $from = $locked->status;
 
@@ -198,7 +201,30 @@ class OrderService
         $order->refresh();
         broadcast(new OrderStatusUpdated($order->fresh()));
 
+        if ($status === OrderStatus::Ready && $from !== OrderStatus::Ready) {
+            $this->pushReady($order);
+        }
+
         return $order;
+    }
+
+    /** Push "your order is ready" to a signed-in customer's browsers. */
+    private function pushReady(Order $order): void
+    {
+        $userId = $order->customer_id ? Customer::whereKey($order->customer_id)->value('user_id') : null;
+        if (! $userId) {
+            return;
+        }
+        // Read without loading relations on $order, which callers serialise.
+        $shop = Shop::whereKey($order->shop_id)->first(['id', 'shop_name', 'initial']);
+        $number = Str::afterLast($order->order_number, '-');
+
+        SendPush::dispatch($userId, 'order_ready', [
+            'title' => "Order #{$number} is ready",
+            'body' => "Pick it up at the {$shop->shop_name} counter.",
+            'url' => "/order/{$shop->initial}/status/{$order->id}",
+            'tag' => "order-{$order->id}",
+        ])->afterCommit();
     }
 
     /**

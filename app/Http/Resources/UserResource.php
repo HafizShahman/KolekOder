@@ -22,6 +22,13 @@ class UserResource extends ModelResource
                 : [];
         }
 
+        // Customers: account details for the Account screen.
+        if ($this->resource->role === 'customer') {
+            $data['phone'] = $this->resource->phone;
+            $data['birthday'] = $this->resource->birthday?->format('Y-m-d');
+            $data['notifications'] = $this->resource->notificationPrefs();
+        }
+
         return $data;
     }
 }

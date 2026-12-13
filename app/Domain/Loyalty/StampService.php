@@ -3,8 +3,10 @@
 namespace App\Domain\Loyalty;
 
 use App\Domain\Orders\OrderStatus;
+use App\Jobs\SendPush;
 use App\Models\Customer;
 use App\Models\Order;
+use App\Models\Shop;
 
 /**
  * Loyalty stamps ("collect_points"): one stamp per item on a completed order,
@@ -59,7 +61,9 @@ class StampService
     {
         ['stamps' => $stamps, 'applied' => $applied] = $this->promos->stampsFor($order, $customer);
         $order->forceFill(['stamps_awarded' => $stamps, 'promos_applied' => $applied ?: null])->save();
+        $before = (int) $customer->collect_points;
         $this->award($customer, $stamps);
+        $this->pushIfRewardUnlocked($customer, $before, $before + max(0, $stamps));
 
         return $stamps;
     }
@@ -88,5 +92,26 @@ class StampService
         }
 
         return $changed;
+    }
+
+    /** The card just filled up: tell a signed-in customer their reward is ready. */
+    private function pushIfRewardUnlocked(Customer $customer, int $before, int $after): void
+    {
+        if (! $customer->user_id) {
+            return;
+        }
+        // Read the shop without setting $customer->shop (it would leak into responses).
+        $shop = Shop::whereKey($customer->shop_id)->first(['id', 'shop_name', 'initial', 'redemption_threshold', 'redemption_reward']);
+        $threshold = (int) ($shop?->redemption_threshold ?? 0);
+        if ($threshold < 1 || $before >= $threshold || $after < $threshold) {
+            return;
+        }
+
+        SendPush::dispatch($customer->user_id, 'rewards', [
+            'title' => 'Reward unlocked',
+            'body' => trim("{$after} stamps at {$shop->shop_name}. ".($shop->redemption_reward ? "Redeem: {$shop->redemption_reward}." : '')),
+            'url' => '/customer/rewards',
+            'tag' => "reward-{$shop->id}",
+        ])->afterCommit();
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Domain\Loyalty;
 
 use App\Domain\Orders\OrderStatus;
+use App\Jobs\SendPromoPush;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Promo;
@@ -70,6 +71,13 @@ class LoyaltySettings
             return $promo;
         }
 
-        return $shop->promos()->create($data);
+        $promo = $shop->promos()->create($data);
+
+        // A new stamp promo that is on today: tell members who opted in.
+        if ($promo->type !== 'voucher' && $promo->stateAt(now()) === 'running') {
+            SendPromoPush::dispatch($promo->id)->afterCommit();
+        }
+
+        return $promo;
     }
 }
