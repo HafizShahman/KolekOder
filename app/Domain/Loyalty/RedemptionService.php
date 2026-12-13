@@ -2,6 +2,7 @@
 
 namespace App\Domain\Loyalty;
 
+use App\Events\RedemptionUsed;
 use App\Models\Customer;
 use App\Models\Redemption;
 use App\Models\Shop;
@@ -79,7 +80,25 @@ class RedemptionService
             $customer->update(['collect_points' => max(0, $customer->collect_points - $redemption->points_used)]);
         });
 
-        return $redemption->fresh(['customer']);
+        $redemption = $redemption->fresh(['customer']);
+
+        // Only customers with an account can be listening.
+        if ($redemption->customer->user_id) {
+            broadcast(new RedemptionUsed($redemption));
+        }
+
+        return $redemption;
+    }
+
+    /** The user's codes that are still waiting to be used, one per shop at most ("View code"). */
+    public function activeForUser(User $user): Collection
+    {
+        return Redemption::with('shop')
+            ->whereIn('customer_id', Customer::where('user_id', $user->id)->pluck('id'))
+            ->where('status', 'pending')
+            ->where('expires_at', '>', now())
+            ->latest()
+            ->get();
     }
 
     /** Every redemption across the user's shops, newest first. */

@@ -25,6 +25,7 @@ Route::middleware(['auth:sanctum', 'role:customer'])->prefix('customer')->group(
     Route::delete('favorites/{favorite}', [FavoriteOrderController::class, 'apiDestroy']);
 
     Route::get('redemptions', [RedemptionController::class, 'apiIndex']);
+    Route::get('redemptions/active', [RedemptionController::class, 'apiActive']);
     Route::post('redemptions', [RedemptionController::class, 'apiCreate']);
     Route::post('claim-order', [GuestClaimController::class, 'apiClaim']);
 });

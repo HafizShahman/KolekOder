@@ -4,12 +4,14 @@ namespace Tests\Feature\Domain;
 
 use App\Domain\Loyalty\RedemptionException;
 use App\Domain\Loyalty\RedemptionService;
+use App\Events\RedemptionUsed;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Redemption;
 use App\Models\Shop;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
 
 class RedemptionServiceTest extends TestCase
@@ -119,5 +121,57 @@ class RedemptionServiceTest extends TestCase
         Redemption::factory()->create();
 
         $this->assertCount(1, $this->service->forUser($this->user));
+    }
+
+    public function test_applying_tells_the_customer_their_code_was_used(): void
+    {
+        Event::fake([RedemptionUsed::class]);
+        $redemption = $this->service->issue($this->user, $this->shop);
+
+        $this->service->apply($redemption);
+
+        Event::assertDispatched(RedemptionUsed::class, function (RedemptionUsed $event) use ($redemption) {
+            $payload = $event->broadcastWith()['redemption'];
+
+            return $event->broadcastOn()[0]->name === "private-customer.{$this->user->id}"
+                && $payload['id'] === $redemption->id
+                && $payload['status'] === 'used'
+                && $payload['remaining_points'] === 2;
+        });
+    }
+
+    public function test_walk_in_customer_without_account_gets_no_broadcast(): void
+    {
+        Event::fake([RedemptionUsed::class]);
+        $walkIn = Customer::factory()->create(['shop_id' => $this->shop->id, 'user_id' => null, 'collect_points' => 10]);
+        $redemption = Redemption::create([
+            'customer_id' => $walkIn->id, 'shop_id' => $this->shop->id, 'points_used' => 10,
+            'redemption_code' => 'ABC123', 'status' => 'pending', 'expires_at' => now()->addMinutes(5),
+        ]);
+
+        $this->service->apply($redemption);
+
+        Event::assertNotDispatched(RedemptionUsed::class);
+    }
+
+    public function test_active_codes_are_pending_and_unexpired_only(): void
+    {
+        $live = $this->service->issue($this->user, $this->shop);
+        $other = Shop::factory()->create(['redemption_threshold' => 5]);
+        $otherCard = Customer::factory()->create(['shop_id' => $other->id, 'user_id' => $this->user->id, 'collect_points' => 5]);
+        $stale = Redemption::create([
+            'customer_id' => $otherCard->id, 'shop_id' => $other->id, 'points_used' => 5,
+            'redemption_code' => 'OLD123', 'status' => 'pending', 'expires_at' => now()->subMinute(),
+        ]);
+
+        $active = $this->service->activeForUser($this->user);
+
+        $this->assertSame([$live->id], $active->pluck('id')->all());
+        $this->assertNotContains($stale->id, $active->pluck('id'));
+
+        $this->actingAs($this->user, 'sanctum')
+            ->getJson('/api/v1/customer/redemptions/active')
+            ->assertOk()
+            ->assertJsonPath('redemptions.0.redemption_code', $live->redemption_code);
     }
 }

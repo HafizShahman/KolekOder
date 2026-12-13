@@ -33,12 +33,16 @@ class CustomerReport
         ];
     }
 
-    /** The customer's loyalty cards that have at least one stamp. */
+    /**
+     * Every loyalty card the customer has, fullest first. Cards at 0 stamps
+     * are included so a customer who just redeemed still sees the shop.
+     */
     public function rewards(User $user): Collection
     {
         return Customer::with('shop')
             ->where('user_id', $user->id)
-            ->where('collect_points', '>', 0)
+            ->orderByDesc('collect_points')
+            ->orderBy('id')
             ->get();
     }
 }

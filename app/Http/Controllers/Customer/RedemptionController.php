@@ -24,6 +24,14 @@ class RedemptionController extends Controller
         ]);
     }
 
+    /** Codes still waiting to be used, so the customer can show one again. */
+    public function apiActive(Request $request)
+    {
+        return response()->json([
+            'redemptions' => RedemptionResource::collection($this->redemptions->activeForUser($request->user())),
+        ]);
+    }
+
     /**
      * Generate a redemption code for a specific shop.
      * Requires the customer to have enough points at that shop.

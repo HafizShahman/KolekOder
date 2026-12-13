@@ -154,6 +154,6 @@ class AnalyticsReportsTest extends TestCase
         $this->assertEquals(30, $overview['stats']['totalSpent']);
         $this->assertEquals(3, $overview['stats']['totalPoints']);
         $this->assertCount(2, $overview['recentOrders']);
-        $this->assertSame([$here->id], $report->rewards($user)->pluck('id')->all(), 'only cards with stamps');
+        $this->assertSame([$here->id, $there->id], $report->rewards($user)->pluck('id')->all(), 'every card, fullest first, 0 stamps included');
     }
 }
