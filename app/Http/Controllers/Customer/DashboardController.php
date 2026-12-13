@@ -2,7 +2,11 @@
 
 namespace App\Http\Controllers\Customer;
 
+use App\Domain\Analytics\CustomerReport;
 use App\Http\Controllers\Controller;
+use App\Http\Resources\CustomerResource;
+use App\Http\Resources\OrderResource;
+use Illuminate\Http\Request;
 use App\Models\Customer;
 use App\Models\Order;
 
@@ -28,45 +32,20 @@ class DashboardController extends Controller
         return view('customer.dashboard', compact('totalOrders', 'totalSpent', 'totalPoints', 'recentOrders'));
     }
 
-    public function apiIndex()
+    public function apiIndex(Request $request, CustomerReport $report)
     {
-        $user = auth()->user();
-
-        // Get all customer records linked to this user
-        $customerIds = Customer::where('user_id', $user->id)->pluck('id');
-
-        $totalOrders = Order::whereIn('customer_id', $customerIds)->count();
-        $totalSpent = Order::whereIn('customer_id', $customerIds)->where('status', 'completed')->sum('total_amount');
-        $totalPoints = Customer::where('user_id', $user->id)->sum('collect_points');
-
-        $recentOrders = Order::with(['shop', 'items.product'])
-            ->whereIn('customer_id', $customerIds)
-            ->latest()
-            ->take(5)
-            ->get();
+        $overview = $report->overview($request->user());
 
         return response()->json([
-            'stats' => [
-                'totalOrders' => $totalOrders,
-                'totalSpent' => $totalSpent,
-                'totalPoints' => $totalPoints
-            ],
-            'recentOrders' => $recentOrders
+            'stats' => $overview['stats'],
+            'recentOrders' => OrderResource::collection($overview['recentOrders']),
         ]);
     }
 
-    public function apiRewards()
+    public function apiRewards(Request $request, CustomerReport $report)
     {
-        $user = auth()->user();
-
-        // Get all customer records linked to this user, including their shop info
-        $rewards = Customer::with('shop')
-            ->where('user_id', $user->id)
-            ->where('collect_points', '>', 0)
-            ->get();
-
         return response()->json([
-            'rewards' => $rewards
+            'rewards' => CustomerResource::collection($report->rewards($request->user())),
         ]);
     }
 }

@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
+use App\Domain\Orders\FavoriteOrderService;
+use App\Http\Requests\Customer\StoreFavoriteRequest;
+use App\Http\Resources\FavoriteOrderResource;
 use App\Models\Customer;
 use App\Models\FavoriteOrder;
 use App\Models\Order;
@@ -27,68 +30,36 @@ class FavoriteOrderController extends Controller
         return back()->with('success', 'Favorite removed.');
     }
 
-    public function apiIndex()
+    public function apiIndex(Request $request, FavoriteOrderService $favorites)
     {
-        $user = auth()->user();
-        $customerIds = Customer::where('user_id', $user->id)->pluck('id');
-        $favorites = FavoriteOrder::whereIn('customer_id', $customerIds)->latest()->get();
-        return response()->json(['favorites' => $favorites]);
+        return response()->json(['favorites' => FavoriteOrderResource::collection($favorites->forUser($request->user()))]);
     }
 
-    public function apiStore(Request $request)
+    public function apiStore(StoreFavoriteRequest $request, FavoriteOrderService $favorites)
     {
-        $request->validate([
-            'order_id' => 'required|exists:orders,id',
-            'name'     => 'nullable|string|max:255',
-        ]);
+        $user = $request->user();
 
-        $user = auth()->user();
-        $customerIds = Customer::where('user_id', $user->id)->pluck('id');
-
-        if ($customerIds->isEmpty()) {
+        if (! $favorites->hasCustomerProfile($user)) {
             return response()->json(['message' => 'No customer profile found.'], 422);
         }
 
-        // Verify the order actually belongs to one of this user's customer records
-        $order = Order::with('items.product')
-            ->where('id', $request->order_id)
-            ->whereIn('customer_id', $customerIds)
-            ->first();
+        $favorite = $favorites->save($user, (int) $request->validated('order_id'), $request->validated('name'));
 
-        if (!$order) {
+        if (! $favorite) {
             return response()->json(['message' => 'Order not found.'], 404);
         }
 
-        // Snapshot the order's items so the favorite stays reorderable
-        // even if the original order is later archived or changed.
-        $orderData = $order->items->map(fn ($item) => [
-            'product_id'   => $item->product_id,
-            'product_name' => $item->product?->name,
-            'quantity'     => $item->quantity,
-            'unit_price'   => $item->unit_price,
-            'variant'      => $item->variant,
-            'addons'       => $item->addons,
-        ])->all();
-
-        $favorite = FavoriteOrder::create([
-            'customer_id' => $order->customer_id,
-            'name'        => $request->name ?: ('Order #' . $order->order_number),
-            'order_data'  => $orderData,
-        ]);
-
-        return response()->json(['message' => 'Favorite saved.', 'favorite' => $favorite], 201);
+        return response()->json(['message' => 'Favorite saved.', 'favorite' => new FavoriteOrderResource($favorite)], 201);
     }
 
-    public function apiDestroy(FavoriteOrder $favorite)
+    public function apiDestroy(Request $request, FavoriteOrder $favorite, FavoriteOrderService $favorites)
     {
-        $user = auth()->user();
-        $customerIds = Customer::where('user_id', $user->id)->pluck('id');
-
-        if (!$customerIds->contains($favorite->customer_id)) {
+        if (! $favorites->belongsTo($request->user(), $favorite)) {
             return response()->json(['message' => 'Unauthorized.'], 403);
         }
 
         $favorite->delete();
+
         return response()->json(['message' => 'Favorite removed.']);
     }
 }

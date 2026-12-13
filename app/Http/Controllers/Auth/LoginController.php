@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\LoginRequest;
+use App\Http\Resources\UserResource;
 use Illuminate\Foundation\Auth\AuthenticatesUsers;
 
 class LoginController extends Controller
@@ -39,12 +41,9 @@ class LoginController extends Controller
         $this->middleware('auth:sanctum')->only('apiLogout');
     }
 
-    public function apiLogin(\Illuminate\Http\Request $request)
+    public function apiLogin(LoginRequest $request)
     {
-        $credentials = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required'],
-        ]);
+        $credentials = $request->validated();
 
         if (\Illuminate\Support\Facades\Auth::attempt($credentials)) {
             $user = \Illuminate\Support\Facades\Auth::user();
@@ -54,7 +53,7 @@ class LoginController extends Controller
 
             return response()->json([
                 'message' => 'Login successful',
-                'user' => $user,
+                'user' => new UserResource($user),
                 'token' => $token
             ]);
         }

@@ -53,6 +53,6 @@ class ShopSettingsService
 
     private function toDataUri(UploadedFile $file): string
     {
-        return 'data:' . $file->getMimeType() . ';base64,' . base64_encode(file_get_contents($file->getRealPath()));
+        return 'data:'.$file->getMimeType().';base64,'.base64_encode(file_get_contents($file->getRealPath()));
     }
 }

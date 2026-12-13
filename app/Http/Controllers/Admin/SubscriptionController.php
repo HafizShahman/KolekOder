@@ -2,40 +2,32 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domain\Billing\SubscriptionService;
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use App\Http\Requests\Admin\StoreSubscriptionRequest;
+use App\Http\Resources\ShopSubscriptionResource;
 use App\Models\Shop;
-use App\Models\ShopSubscription;
 
 class SubscriptionController extends Controller
 {
-    public function apiStore(Request $request, Shop $shop)
+    public function __construct(private SubscriptionService $subscriptions)
     {
-        $validated = $request->validate([
-            'amount' => 'required|numeric|min:0',
-            'payment_date' => 'required|date',
-            'valid_until' => 'required|date|after_or_equal:payment_date',
-            'notes' => 'nullable|string'
-        ]);
+    }
 
-        $subscription = $shop->subscriptions()->create([
-            'amount' => $validated['amount'],
-            'payment_date' => $validated['payment_date'],
-            'valid_until' => $validated['valid_until'],
-            'status' => 'active',
-            'notes' => $validated['notes']
-        ]);
+    public function apiStore(StoreSubscriptionRequest $request, Shop $shop)
+    {
+        $subscription = $this->subscriptions->record($shop, $request->validated());
 
         return response()->json([
             'message' => 'Subscription recorded successfully',
-            'subscription' => $subscription
+            'subscription' => new ShopSubscriptionResource($subscription),
         ]);
     }
 
     public function apiIndex(Shop $shop)
     {
         return response()->json([
-            'subscriptions' => $shop->subscriptions()->orderBy('payment_date', 'desc')->get()
+            'subscriptions' => ShopSubscriptionResource::collection($this->subscriptions->history($shop)),
         ]);
     }
 }

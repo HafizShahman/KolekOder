@@ -22,8 +22,8 @@ trait ShapeSnapshots
             'shape' => $this->shapeOf($response->json()),
         ];
 
-        $path = __DIR__ . '/__snapshots__/' . $name . '.json';
-        $encoded = json_encode($actual, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n";
+        $path = __DIR__.'/__snapshots__/'.$name.'.json';
+        $encoded = json_encode($actual, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n";
 
         if (! file_exists($path) || getenv('UPDATE_SNAPSHOTS')) {
             @mkdir(dirname($path), 0777, true);
@@ -51,7 +51,6 @@ trait ShapeSnapshots
                 $shape[$key] = $this->shapeOf($item);
             }
             ksort($shape); // key order is not part of the contract
-
 
             return $shape;
         }

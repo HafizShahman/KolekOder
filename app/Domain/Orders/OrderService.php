@@ -19,9 +19,7 @@ use Illuminate\Support\Facades\DB;
  */
 class OrderService
 {
-    public function __construct(private StampService $stamps)
-    {
-    }
+    public function __construct(private StampService $stamps) {}
 
     /**
      * An order keyed in by the shop at the counter.
@@ -92,7 +90,7 @@ class OrderService
                 'total_cups' => $totalCups,
                 'status' => 'pending',
                 'tracking_token' => bin2hex(random_bytes(16)),
-                'notes' => "Public Order: {$name}" . ($phone ? " ({$phone})" : ''),
+                'notes' => "Public Order: {$name}".($phone ? " ({$phone})" : ''),
             ]);
 
             foreach ($items as $item) {
@@ -148,7 +146,7 @@ class OrderService
      * account. Stamps are awarded straight away if it is already completed.
      *
      * @return array{order: Order, customer: Customer, stamps: int}|null null when
-     *         the order is unknown, already claimed or older than 48 hours
+     *                                                                   the order is unknown, already claimed or older than 48 hours
      */
     public function claimGuestOrder(User $user, int $orderId, string $trackingToken): ?array
     {
