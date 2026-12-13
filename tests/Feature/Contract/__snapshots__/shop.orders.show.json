@@ -18,6 +18,7 @@
                 "user_id": "int"
             },
             "customer_id": "int",
+            "discount_amount": "string",
             "fulfilment": "string",
             "handled_by": "null",
             "handler": "null",
@@ -66,8 +67,10 @@
             "payment_status": "string",
             "pickup_at": "null",
             "preparing_at": "null",
+            "promos_applied": "null",
             "ready_at": "null",
             "shop_id": "int",
+            "stamps_awarded": "null",
             "status": "string",
             "table": "null",
             "table_id": "null",

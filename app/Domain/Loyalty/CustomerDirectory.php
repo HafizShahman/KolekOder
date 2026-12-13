@@ -95,9 +95,9 @@ class CustomerDirectory
     public function history(Customer $customer, int $limit = 50): array
     {
         $orders = $customer->orders()->where('status', OrderStatus::Completed->value)
-            ->latest()->limit($limit)->get(['id', 'order_number', 'total_cups', 'total_amount', 'created_at'])
+            ->latest()->limit($limit)->get(['id', 'order_number', 'total_cups', 'stamps_awarded', 'promos_applied', 'total_amount', 'created_at'])
             ->map(fn ($o) => [
-                'type' => 'order', 'amount' => (int) $o->total_cups, 'at' => $o->created_at->toIso8601String(),
+                'type' => 'order', 'amount' => $o->stamps_awarded ?? (int) $o->total_cups, 'promos' => $o->promos_applied ?? [], 'at' => $o->created_at->toIso8601String(),
                 'label' => 'Order #'.Str::afterLast($o->order_number, '-'), 'detail' => 'RM '.number_format((float) $o->total_amount, 2), 'order_id' => $o->id,
             ]);
 

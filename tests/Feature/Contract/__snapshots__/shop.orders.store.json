@@ -17,6 +17,7 @@
                 "user_id": "int"
             },
             "customer_id": "int",
+            "discount_amount": "string",
             "fulfilment": "string",
             "handled_by": "int",
             "id": "int",

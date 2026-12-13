@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Shop;
 
 use App\Domain\Loyalty\CustomerDirectory;
+use App\Domain\Loyalty\PromoEngine;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Shop\AdjustStampsRequest;
 use App\Http\Requests\Shop\StoreCustomerRequest;
@@ -36,13 +37,17 @@ class CustomerController extends Controller
     }
 
     /** Shop › Customers › one customer: totals and stamp history. */
-    public function show(Customer $customer, CustomerDirectory $directory)
+    public function show(Customer $customer, CustomerDirectory $directory, PromoEngine $engine)
     {
         $this->authorize('view', $customer);
+        ['tier' => $tier, 'next' => $next, 'yearly' => $yearly] = $engine->tierProgress($customer);
 
         return response()->json([
             'customer' => new CustomerResource($directory->detail($customer)),
             'history' => $directory->history($customer),
+            'tier' => $tier ? ['name' => $tier->name, 'multiplier' => $tier->multiplier, 'perks' => $tier->perks] : null,
+            'next_tier' => $next ? ['name' => $next->name, 'stamps_to_go' => $next->min_stamps - $yearly] : null,
+            'yearly_stamps' => $yearly,
         ]);
     }
 

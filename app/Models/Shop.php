@@ -84,6 +84,16 @@ class Shop extends Model
         return $this->hasMany(Order::class);
     }
 
+    public function promos(): HasMany
+    {
+        return $this->hasMany(Promo::class);
+    }
+
+    public function loyaltyTiers(): HasMany
+    {
+        return $this->hasMany(LoyaltyTier::class)->orderBy('min_stamps');
+    }
+
     public function plan(): BelongsTo
     {
         return $this->belongsTo(Plan::class);

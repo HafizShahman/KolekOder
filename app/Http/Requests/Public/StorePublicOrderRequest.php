@@ -21,6 +21,7 @@ class StorePublicOrderRequest extends FormRequest
             'fulfilment' => 'nullable|in:dine_in,takeaway',
             'table_token' => 'nullable|string|max:32',
             'pickup_at' => 'nullable|date',
+            'voucher_code' => 'nullable|string|max:40',
         ];
     }
 }

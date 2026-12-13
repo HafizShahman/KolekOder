@@ -21,7 +21,7 @@ enum ShopRole: string
             self::Owner => ShopPermission::cases(),
             self::Manager => [
                 ShopPermission::TakeOrders, ShopPermission::CancelOrders, ShopPermission::ManageCatalog,
-                ShopPermission::MarkSoldOut, ShopPermission::Redeem, ShopPermission::AdjustStamps, ShopPermission::ViewInsights,
+                ShopPermission::MarkSoldOut, ShopPermission::Redeem, ShopPermission::AdjustStamps, ShopPermission::ManageLoyalty, ShopPermission::ViewInsights,
             ],
             self::Cashier => [ShopPermission::TakeOrders, ShopPermission::MarkSoldOut, ShopPermission::Redeem],
             self::Kitchen => [ShopPermission::TakeOrders, ShopPermission::MarkSoldOut],

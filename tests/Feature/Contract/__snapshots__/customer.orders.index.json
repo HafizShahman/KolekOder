@@ -10,6 +10,7 @@
                     "completed_at": "null",
                     "created_at": "string",
                     "customer_id": "int",
+                    "discount_amount": "string",
                     "fulfilment": "string",
                     "handled_by": "null",
                     "id": "int",
@@ -57,6 +58,7 @@
                     "payment_status": "string",
                     "pickup_at": "null",
                     "preparing_at": "null",
+                    "promos_applied": "null",
                     "ready_at": "null",
                     "shop": {
                         "color_setting": {
@@ -85,6 +87,7 @@
                         "user_id": "int"
                     },
                     "shop_id": "int",
+                    "stamps_awarded": "null",
                     "status": "string",
                     "table_id": "null",
                     "total_amount": "string",

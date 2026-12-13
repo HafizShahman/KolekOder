@@ -24,6 +24,7 @@ class StoreShopOrderRequest extends FormRequest
             'table_id' => ['nullable', 'integer', Rule::exists('shop_tables', 'id')->where('shop_id', $shopId)],
             'pickup_at' => 'nullable|date',
             'payment_method' => 'nullable|in:cash,card,duitnow_qr',
+            'voucher_code' => 'nullable|string|max:40',
         ];
     }
 }

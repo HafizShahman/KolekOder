@@ -3,6 +3,7 @@
 use App\Http\Controllers\Shop\CatalogController;
 use App\Http\Controllers\Shop\CustomerController;
 use App\Http\Controllers\Shop\DashboardController;
+use App\Http\Controllers\Shop\LoyaltyController;
 use App\Http\Controllers\Shop\OrderController;
 use App\Http\Controllers\Shop\OrderingController;
 use App\Http\Controllers\Shop\RedemptionController;
@@ -66,6 +67,15 @@ Route::middleware(['auth:sanctum', 'role:shop', 'shop.can'])->prefix('shop')->gr
         Route::get('/redemptions', [RedemptionController::class, 'apiIndex']);
         Route::post('/redemptions/verify', [RedemptionController::class, 'apiVerify']);
         Route::post('/redemptions/apply', [RedemptionController::class, 'apiApply']);
+    });
+
+    Route::middleware('shop.can:manage_loyalty')->group(function () {
+        Route::get('/loyalty', [LoyaltyController::class, 'show']);
+        Route::put('/loyalty/reward', [LoyaltyController::class, 'updateReward']);
+        Route::put('/loyalty/tiers', [LoyaltyController::class, 'updateTiers']);
+        Route::post('/promos', [LoyaltyController::class, 'storePromo']);
+        Route::put('/promos/{promo}', [LoyaltyController::class, 'updatePromo']);
+        Route::delete('/promos/{promo}', [LoyaltyController::class, 'destroyPromo']);
     });
 
     Route::middleware('shop.can:manage_shop')->group(function () {

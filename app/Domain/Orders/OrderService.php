@@ -5,6 +5,7 @@ namespace App\Domain\Orders;
 use App\Domain\Catalog\OutOfStockException;
 use App\Domain\Catalog\StockService;
 use App\Domain\Loyalty\StampService;
+use App\Domain\Loyalty\VoucherService;
 use App\Domain\Ordering\OrderingException;
 use App\Domain\Ordering\PickupSlots;
 use App\Domain\Ordering\TableService;
@@ -33,7 +34,24 @@ class OrderService
         private StockService $stock,
         private PickupSlots $slots,
         private TableService $tables,
+        private VoucherService $vouchers,
     ) {}
+
+    /**
+     * Take a voucher off the total, counting its use.
+     *
+     * @return array{total_amount: float, discount_amount: float, voucher_id: int|null}
+     */
+    private function applyVoucher(Shop $shop, ?string $code, float $subtotal): array
+    {
+        if (! $code) {
+            return ['total_amount' => $subtotal, 'discount_amount' => 0, 'voucher_id' => null];
+        }
+        ['voucher' => $voucher, 'discount' => $discount] = $this->vouchers->quote($shop, $code, $subtotal, lock: true);
+        $this->vouchers->redeem($voucher);
+
+        return ['total_amount' => round($subtotal - $discount, 2), 'discount_amount' => $discount, 'voucher_id' => $voucher->id];
+    }
 
     /**
      * An order keyed in by the shop at the counter.
@@ -56,7 +74,7 @@ class OrderService
                     ? ['payment_status' => 'paid', 'payment_method' => $data['payment_method'], 'paid_at' => now()]
                     : []),
                 'type' => count($data['items']) > 1 ? 'bulk' : 'single',
-                'total_amount' => $totalAmount,
+                ...$this->applyVoucher($shop, $data['voucher_code'] ?? null, $totalAmount),
                 'total_cups' => $totalCups,
                 'status' => OrderStatus::Pending,
                 'notes' => $data['notes'] ?? null,
@@ -112,7 +130,7 @@ class OrderService
             $order = Order::create([
                 'shop_id' => $shop->id,
                 'customer_id' => $customerId,
-                'total_amount' => $totalAmount,
+                ...$this->applyVoucher($shop, $data['voucher_code'] ?? null, $totalAmount),
                 'total_cups' => $totalCups,
                 'status' => OrderStatus::Pending,
                 'tracking_token' => bin2hex(random_bytes(16)),
@@ -167,11 +185,13 @@ class OrderService
             $locked->update($attributes);
             $this->stamps->applyStatusTransition($locked, $from, $status);
 
-            // Cancelling gives the stock back; re-opening takes it again.
+            // Cancelling gives the stock and the voucher use back; re-opening takes them again.
             if ($status === OrderStatus::Cancelled) {
                 $this->stock->restore($this->quantitiesOf($locked->items));
+                $locked->voucher && $this->vouchers->release($locked->voucher);
             } elseif ($from === OrderStatus::Cancelled) {
                 $this->stock->deduct($this->quantitiesOf($locked->items), strict: false);
+                $locked->voucher?->increment('uses');
             }
         });
 
@@ -222,8 +242,7 @@ class OrderService
 
             $stamps = 0;
             if ($order->status === OrderStatus::Completed) {
-                $stamps = (int) $order->total_cups;
-                $this->stamps->award($customer, $stamps);
+                $stamps = $this->stamps->awardOrder($order->fresh(['shop']), $customer);
             }
 
             return ['order' => $order->fresh(), 'customer' => $customer->fresh(), 'stamps' => $stamps];

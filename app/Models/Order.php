@@ -13,12 +13,15 @@ class Order extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['customer_id', 'handled_by', 'table_id', 'fulfilment', 'pickup_at', 'payment_status', 'payment_method', 'paid_at', 'shop_id', 'order_number', 'type', 'total_amount', 'total_cups', 'status', 'notes', 'is_archived', 'business_date', 'tracking_token', 'preparing_at', 'ready_at', 'completed_at', 'cancelled_at'];
+    protected $fillable = ['customer_id', 'handled_by', 'table_id', 'fulfilment', 'pickup_at', 'payment_status', 'payment_method', 'paid_at', 'shop_id', 'order_number', 'type', 'total_amount', 'total_cups', 'stamps_awarded', 'promos_applied', 'voucher_id', 'discount_amount', 'status', 'notes', 'is_archived', 'business_date', 'tracking_token', 'preparing_at', 'ready_at', 'completed_at', 'cancelled_at'];
 
     protected $casts = [
         'pickup_at' => 'datetime',
         'paid_at' => 'datetime',
         'total_amount' => 'decimal:2',
+        'discount_amount' => 'decimal:2',
+        'stamps_awarded' => 'integer',
+        'promos_applied' => 'array',
         'is_archived' => 'boolean',
         'business_date' => 'date:Y-m-d',
         'status' => OrderStatus::class,
@@ -75,6 +78,11 @@ class Order extends Model
     public function shop(): BelongsTo
     {
         return $this->belongsTo(Shop::class);
+    }
+
+    public function voucher(): BelongsTo
+    {
+        return $this->belongsTo(Promo::class, 'voucher_id');
     }
 
     public function customer(): BelongsTo

@@ -1,6 +1,7 @@
 {
     "status": 200,
     "shape": {
+        "promos": [],
         "shop": {
             "color_setting": {
                 "primary": "string",

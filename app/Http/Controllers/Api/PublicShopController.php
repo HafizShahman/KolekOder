@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domain\Loyalty\PromoEngine;
+use App\Domain\Loyalty\VoucherService;
 use App\Domain\Ordering\PickupSlots;
 use App\Domain\Ordering\TableService;
 use App\Domain\Orders\OrderService;
@@ -22,16 +24,30 @@ class PublicShopController extends Controller
     /**
      * Get basic shop branding info by its initial.
      */
-    public function getShop($initial)
+    public function getShop($initial, PromoEngine $engine)
     {
         $shop = Shop::where('initial', $initial)->where('is_active', true)->firstOrFail();
 
         // Only expose branding/loyalty fields — never internal data like user_id.
-        return response()->json(['shop' => $shop->only([
-            'id', 'shop_name', 'initial', 'shop_logo', 'shop_address',
-            'color_setting', 'redemption_threshold', 'redemption_reward', 'is_active',
-            'operation_hours', 'day_start_time', 'tables_enabled', 'pickup_scheduling_enabled',
-        ])]);
+        return response()->json([
+            'shop' => $shop->only([
+                'id', 'shop_name', 'initial', 'shop_logo', 'shop_address',
+                'color_setting', 'redemption_threshold', 'redemption_reward', 'is_active',
+                'operation_hours', 'day_start_time', 'tables_enabled', 'pickup_scheduling_enabled',
+            ]),
+            // Stamp promos running today, for the menu banner (vouchers stay private).
+            'promos' => $engine->visiblePromos($shop)->map->only(['id', 'name', 'type', 'description', 'multiplier', 'bonus_stamps', 'ends_at'])->values(),
+        ]);
+    }
+
+    /** Check a voucher code at checkout and say how much it takes off. */
+    public function checkVoucher(Request $request, string $initial, VoucherService $vouchers)
+    {
+        $shop = Shop::where('initial', $initial)->where('is_active', true)->firstOrFail();
+        $data = $request->validate(['code' => 'required|string|max:40', 'subtotal' => 'required|numeric|min:0']);
+        ['voucher' => $voucher, 'discount' => $discount] = $vouchers->quote($shop, $data['code'], (float) $data['subtotal']);
+
+        return response()->json(['voucher' => ['code' => $voucher->code, 'name' => $voucher->name, 'discount' => $discount]]);
     }
 
     /** The table a QR code points at (so the menu can say "Table 3"). */
