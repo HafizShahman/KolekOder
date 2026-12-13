@@ -12,9 +12,7 @@ use Illuminate\Http\Request;
 
 class RedemptionController extends Controller
 {
-    public function __construct(private RedemptionService $redemptions)
-    {
-    }
+    public function __construct(private RedemptionService $redemptions) {}
 
     /**
      * Verify a redemption code entered by the shop.

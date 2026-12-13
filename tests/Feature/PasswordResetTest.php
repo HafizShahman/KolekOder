@@ -1,0 +1,68 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
+use Tests\TestCase;
+
+class PasswordResetTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_reset_link_email_opens_the_reset_form(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create();
+
+        $this->postJson('/api/v1/forgot-password', ['email' => $user->email])->assertOk();
+
+        Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $mail) use ($user) {
+            $url = $mail->toMail($user)->actionUrl;
+            $this->get($url)->assertOk()->assertSee('Reset your password');
+
+            return true;
+        });
+    }
+
+    public function test_reset_form_sets_password_and_returns_to_the_app_login(): void
+    {
+        config(['app.frontend_url' => 'https://app.example.test']);
+        $user = User::factory()->create();
+        $token = Password::createToken($user);
+
+        $this->post('/password/reset', [
+            'token' => $token,
+            'email' => $user->email,
+            'password' => 'brand-new-pass',
+            'password_confirmation' => 'brand-new-pass',
+        ])->assertRedirect('https://app.example.test/login');
+
+        $this->assertTrue(Hash::check('brand-new-pass', $user->fresh()->password));
+        $this->assertGuest('web');
+    }
+
+    public function test_api_reset_answers_json(): void
+    {
+        $user = User::factory()->create();
+
+        $this->postJson('/api/reset-password', [
+            'token' => Password::createToken($user),
+            'email' => $user->email,
+            'password' => 'brand-new-pass',
+            'password_confirmation' => 'brand-new-pass',
+        ])->assertOk()->assertJsonStructure(['message']);
+    }
+
+    public function test_legacy_web_pages_are_gone_but_health_check_stays(): void
+    {
+        $this->get('/up')->assertOk();
+        $this->get('/login')->assertNotFound();
+        $this->get('/shop')->assertNotFound();
+        $this->getJson('/')->assertOk()->assertJsonStructure(['name', 'api']);
+    }
+}

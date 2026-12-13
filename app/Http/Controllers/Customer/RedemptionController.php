@@ -12,9 +12,7 @@ use Illuminate\Http\Request;
 
 class RedemptionController extends Controller
 {
-    public function __construct(private RedemptionService $redemptions)
-    {
-    }
+    public function __construct(private RedemptionService $redemptions) {}
 
     /**
      * List all redemptions for the authenticated customer across all shops.

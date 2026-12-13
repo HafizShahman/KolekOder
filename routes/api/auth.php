@@ -16,11 +16,9 @@ Route::middleware(['throttle:10,1'])->group(function () {
 Route::post('/logout', [LoginController::class, 'apiLogout'])->middleware('auth:sanctum');
 
 Route::post('/forgot-password', [ForgotPasswordController::class, 'sendResetLinkEmail'])
-    ->middleware('throttle:5,1')
-    ->name('password.email');
+    ->middleware('throttle:5,1');
 Route::post('/reset-password', [ResetPasswordController::class, 'reset'])
-    ->middleware('throttle:5,1')
-    ->name('password.update');
+    ->middleware('throttle:5,1');
 
 Route::get('/user', fn (Request $request) => response()->json([
     'user' => new UserResource($request->user()),

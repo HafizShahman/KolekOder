@@ -26,7 +26,7 @@ class PublicShopController extends Controller
         return response()->json(['shop' => $shop->only([
             'id', 'shop_name', 'initial', 'shop_logo', 'shop_address',
             'color_setting', 'redemption_threshold', 'redemption_reward', 'is_active',
-            'operation_hours', 'day_start_time'
+            'operation_hours', 'day_start_time',
         ])]);
     }
 

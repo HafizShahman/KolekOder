@@ -11,9 +11,7 @@ use Illuminate\Http\Request;
 
 class ProfileController extends Controller
 {
-    public function __construct(private AccountService $accounts)
-    {
-    }
+    public function __construct(private AccountService $accounts) {}
 
     public function apiShow(Request $request)
     {

@@ -10,9 +10,7 @@ use App\Models\Shop;
 
 class SubscriptionController extends Controller
 {
-    public function __construct(private SubscriptionService $subscriptions)
-    {
-    }
+    public function __construct(private SubscriptionService $subscriptions) {}
 
     public function apiStore(StoreSubscriptionRequest $request, Shop $shop)
     {
