@@ -247,4 +247,25 @@ class OrderServiceTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors('status');
     }
+
+    public function test_each_status_records_when_it_was_first_reached(): void
+    {
+        $this->travelTo(now()->setTime(10, 36));
+        $order = $this->service->placeShopOrder($this->shop, ['items' => [$this->line()]]);
+
+        $this->travelTo(now()->setTime(10, 38));
+        $this->service->changeStatus($order, OrderStatus::Preparing);
+        $this->travelTo(now()->setTime(10, 44));
+        $this->service->changeStatus($order, OrderStatus::Ready);
+        $this->travelTo(now()->setTime(10, 50));
+        $this->service->changeStatus($order, OrderStatus::Preparing); // back by mistake
+        $this->service->changeStatus($order, OrderStatus::Ready);
+
+        $order->refresh();
+        $this->assertSame('10:38', $order->preparing_at->format('H:i'), 'first time kept');
+        $this->assertSame('10:44', $order->ready_at->format('H:i'));
+        $this->assertNull($order->completed_at);
+
+        Event::assertDispatched(OrderStatusUpdated::class, fn ($e) => isset($e->broadcastWith()['order']['ready_at']));
+    }
 }

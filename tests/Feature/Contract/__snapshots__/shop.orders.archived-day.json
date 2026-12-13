@@ -5,6 +5,8 @@
         "orders": [
             {
                 "business_date": "string",
+                "cancelled_at": "null",
+                "completed_at": "null",
                 "created_at": "string",
                 "customer": {
                     "collect_points": "int",
@@ -58,6 +60,8 @@
                 ],
                 "notes": "null",
                 "order_number": "string",
+                "preparing_at": "string",
+                "ready_at": "null",
                 "shop_id": "int",
                 "status": "string",
                 "total_amount": "string",

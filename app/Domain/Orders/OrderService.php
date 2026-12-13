@@ -130,7 +130,13 @@ class OrderService
                 return;
             }
 
-            $locked->update(['status' => $status]);
+            $attributes = ['status' => $status];
+            // Stamp when the order first reached this status (kept if it goes back and forth).
+            $column = $status->value.'_at';
+            if ($status !== OrderStatus::Pending && $locked->{$column} === null) {
+                $attributes[$column] = now();
+            }
+            $locked->update($attributes);
             $this->stamps->applyStatusTransition($locked, $from, $status);
 
             // Cancelling gives the stock back; re-opening takes it again.

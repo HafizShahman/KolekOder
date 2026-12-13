@@ -6,6 +6,8 @@
             "data": [
                 {
                     "business_date": "string",
+                    "cancelled_at": "null",
+                    "completed_at": "null",
                     "created_at": "string",
                     "customer_id": "int",
                     "id": "int",
@@ -48,6 +50,8 @@
                     ],
                     "notes": "null",
                     "order_number": "string",
+                    "preparing_at": "null",
+                    "ready_at": "null",
                     "shop": {
                         "color_setting": {
                             "primary": "string",
