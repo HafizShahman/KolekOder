@@ -58,6 +58,21 @@ class AuthSignUpTest extends TestCase
         $this->getJson('/api/public/shop-code?code=WAYTOOLONGCODE')->assertOk()->assertJson(['available' => false, 'reason' => 'invalid']);
     }
 
+    public function test_checking_menu_codes_does_not_use_up_the_sign_up_limit(): void
+    {
+        // Each throttle has its own counter: typing a shop name checks the
+        // code many times, and the sign-up after it must still go through.
+        $this->getJson('/api/public/plans')->assertOk();
+        for ($i = 0; $i < 20; $i++) {
+            $this->getJson('/api/public/shop-code?code=KOPI'.$i)->assertOk();
+        }
+
+        $this->postJson('/api/register', [
+            'account_type' => 'shop', 'name' => 'Hafiz', 'email' => 'owner@example.test', 'password' => 'secret-pass-1',
+            'shop_name' => 'Kopi', 'initial' => 'KOPI', 'business_type' => 'food_beverage',
+        ])->assertCreated();
+    }
+
     public function test_sign_in_without_keep_me_signed_in_gets_a_short_token(): void
     {
         $user = User::factory()->create(['password' => bcrypt('secret-pass-1'), 'role' => 'customer']);

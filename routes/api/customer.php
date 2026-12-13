@@ -35,7 +35,7 @@ Route::middleware(['auth:sanctum', 'role:customer'])->prefix('customer')->group(
 
 // Browser push (any signed-in user; customers today).
 Route::get('/push/key', [PushController::class, 'key']);
-Route::middleware(['auth:sanctum', 'throttle:30,1'])->group(function () {
+Route::middleware(['auth:sanctum', 'throttle:30,1,customer'])->group(function () {
     Route::post('/push/subscriptions', [PushController::class, 'subscribe']);
     Route::delete('/push/subscriptions', [PushController::class, 'unsubscribe']);
 });
