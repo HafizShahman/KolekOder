@@ -44,6 +44,7 @@ class OrderStatusUpdated implements ShouldBroadcast
                 'id' => $this->order->id,
                 'order_number' => $this->order->order_number,
                 'status' => $this->order->status,
+                'payment_status' => $this->order->payment_status,
                 'preparing_at' => $this->order->preparing_at,
                 'ready_at' => $this->order->ready_at,
                 'completed_at' => $this->order->completed_at,
