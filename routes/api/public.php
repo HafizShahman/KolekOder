@@ -1,0 +1,12 @@
+<?php
+
+use App\Http\Controllers\Api\PublicShopController;
+use Illuminate\Support\Facades\Route;
+
+// ─── Public QR ordering (no account needed) ──────────────────
+Route::middleware(['throttle:60,1'])->group(function () {
+    Route::get('/public/shop/{initial}', [PublicShopController::class, 'getShop']);
+    Route::get('/public/shop/{initial}/products', [PublicShopController::class, 'getProducts']);
+    Route::get('/public/orders/{orderId}', [PublicShopController::class, 'getOrderStatus']);
+    Route::post('/public/orders', [PublicShopController::class, 'storeOrder'])->middleware('throttle:20,1');
+});

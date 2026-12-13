@@ -1,0 +1,27 @@
+<?php
+
+use App\Http\Controllers\Auth\ForgotPasswordController;
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\Auth\ResetPasswordController;
+use App\Http\Resources\UserResource;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+
+// ─── Sign in / sign up / password reset ──────────────────────
+Route::middleware(['throttle:10,1'])->group(function () {
+    Route::post('/login', [LoginController::class, 'apiLogin']);
+    Route::post('/register', [RegisterController::class, 'apiRegister']);
+});
+Route::post('/logout', [LoginController::class, 'apiLogout'])->middleware('auth:sanctum');
+
+Route::post('/forgot-password', [ForgotPasswordController::class, 'sendResetLinkEmail'])
+    ->middleware('throttle:5,1')
+    ->name('password.email');
+Route::post('/reset-password', [ResetPasswordController::class, 'reset'])
+    ->middleware('throttle:5,1')
+    ->name('password.update');
+
+Route::get('/user', fn (Request $request) => response()->json([
+    'user' => new UserResource($request->user()),
+]))->middleware('auth:sanctum');
