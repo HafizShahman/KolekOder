@@ -47,6 +47,34 @@ class OrderQuery
     }
 
     /**
+     * The order display: every unarchived order still in play (new,
+     * preparing, ready), oldest first, with items, products and table.
+     */
+    public function board(Shop $shop): \Illuminate\Support\Collection
+    {
+        return Order::with(['customer', 'items.product', 'table'])
+            ->where('shop_id', $shop->id)
+            ->where('is_archived', false)
+            ->whereIn('status', [OrderStatus::Pending->value, OrderStatus::Preparing->value, OrderStatus::Ready->value])
+            ->orderByRaw('coalesce(pickup_at, created_at)')
+            ->limit(200)
+            ->get();
+    }
+
+    /** Average seconds from start to ready for today's orders, or null. */
+    public function averagePrepSeconds(Shop $shop): ?int
+    {
+        $times = Order::where('shop_id', $shop->id)
+            ->whereNotNull('preparing_at')
+            ->whereNotNull('ready_at')
+            ->where('ready_at', '>=', now()->startOfDay())
+            ->get(['preparing_at', 'ready_at'])
+            ->map(fn (Order $o) => $o->preparing_at->diffInSeconds($o->ready_at));
+
+        return $times->isEmpty() ? null : (int) round($times->avg());
+    }
+
+    /**
      * Status counts for the same unarchived set (date range only).
      *
      * @return array{total: int, pending: int, preparing: int, ready: int, completed: int}

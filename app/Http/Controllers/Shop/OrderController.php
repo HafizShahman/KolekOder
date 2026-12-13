@@ -32,6 +32,17 @@ class OrderController extends Controller
         ]);
     }
 
+    /** Shop › Order display (KDS). */
+    public function board(Request $request)
+    {
+        $shop = $request->user()->shop;
+
+        return response()->json([
+            'orders' => OrderResource::collection($this->query->board($shop)),
+            'avg_prep_seconds' => $this->query->averagePrepSeconds($shop),
+        ]);
+    }
+
     public function apiCreate(Request $request)
     {
         $options = $this->query->counterOptions($request->user()->shop);

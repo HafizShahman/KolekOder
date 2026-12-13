@@ -25,6 +25,7 @@ Route::middleware(['auth:sanctum', 'role:shop', 'shop.can'])->prefix('shop')->gr
         Route::post('orders/archive', [OrderController::class, 'apiArchive']);
         Route::get('orders/archived', [OrderController::class, 'apiArchivedIndex']);
         Route::get('orders/archived/day/{date}', [OrderController::class, 'apiArchivedDayDetail']);
+        Route::get('orders/board', [OrderController::class, 'board']);
         Route::get('orders/create', [OrderController::class, 'apiCreate']);
         Route::post('orders', [OrderController::class, 'apiStore']);
         Route::get('orders/{order}', [OrderController::class, 'apiShow']);

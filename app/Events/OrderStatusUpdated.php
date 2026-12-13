@@ -5,6 +5,7 @@ namespace App\Events;
 use App\Models\Order;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
+use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
@@ -16,12 +17,15 @@ class OrderStatusUpdated implements ShouldBroadcast
     public function __construct(public Order $order) {}
 
     /**
-     * Public channel — no auth required. Any browser holding the
-     * order ID can subscribe and get live status updates.
+     * The public order channel (no auth; the customer's tracking page) and
+     * the shop's private channel, so every staff screen stays in step.
      */
     public function broadcastOn(): array
     {
-        return [new Channel("orders.{$this->order->id}")];
+        return [
+            new Channel("orders.{$this->order->id}"),
+            new PrivateChannel("shop.{$this->order->shop_id}"),
+        ];
     }
 
     public function broadcastAs(): string
