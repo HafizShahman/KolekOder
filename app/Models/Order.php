@@ -13,7 +13,7 @@ class Order extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['customer_id', 'shop_id', 'order_number', 'type', 'total_amount', 'total_cups', 'status', 'notes', 'is_archived', 'business_date', 'tracking_token', 'preparing_at', 'ready_at', 'completed_at', 'cancelled_at'];
+    protected $fillable = ['customer_id', 'handled_by', 'shop_id', 'order_number', 'type', 'total_amount', 'total_cups', 'status', 'notes', 'is_archived', 'business_date', 'tracking_token', 'preparing_at', 'ready_at', 'completed_at', 'cancelled_at'];
 
     protected $casts = [
         'total_amount' => 'decimal:2',
@@ -83,5 +83,11 @@ class Order extends Model
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    /** The staff member who took or first worked on the order. */
+    public function handler(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'handled_by');
     }
 }

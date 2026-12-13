@@ -18,6 +18,7 @@
                 "user_id": "int"
             },
             "customer_id": "int",
+            "handled_by": "null",
             "id": "int",
             "is_archived": "bool",
             "items": [

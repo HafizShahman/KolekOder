@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Shop;
 
 use App\Domain\Orders\OrderQuery;
 use App\Domain\Orders\OrderService;
+use App\Domain\Orders\OrderStatus;
+use App\Domain\Staff\ShopPermission;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Shop\StoreShopOrderRequest;
 use App\Http\Requests\Shop\UpdateOrderStatusRequest;
@@ -42,7 +44,7 @@ class OrderController extends Controller
 
     public function apiStore(StoreShopOrderRequest $request)
     {
-        $order = $this->orders->placeShopOrder($request->user()->shop, $request->validated());
+        $order = $this->orders->placeShopOrder($request->user()->shop, $request->validated(), $request->user());
 
         return response()->json([
             'message' => 'Order created successfully!',
@@ -61,7 +63,14 @@ class OrderController extends Controller
 
     public function apiUpdateStatus(UpdateOrderStatusRequest $request, Order $order)
     {
-        $order = $this->orders->changeStatus($order, $request->validated('status'));
+        // Cancelling an order that was already completed (paid for) needs cancel_orders.
+        if ($request->validated('status') === OrderStatus::Cancelled->value
+            && $order->status === OrderStatus::Completed
+            && ! $request->user()->canInShop(ShopPermission::CancelOrders)) {
+            abort(403, 'Your role cannot cancel a completed order.');
+        }
+
+        $order = $this->orders->changeStatus($order, $request->validated('status'), $request->user());
 
         return response()->json([
             'message' => "Order {$order->order_number} status updated successfully",

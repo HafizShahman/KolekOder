@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\ForgotPasswordController;
+use App\Http\Controllers\Auth\InviteController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\ResetPasswordController;
@@ -19,6 +20,12 @@ Route::post('/forgot-password', [ForgotPasswordController::class, 'sendResetLink
     ->middleware('throttle:5,1');
 Route::post('/reset-password', [ResetPasswordController::class, 'reset'])
     ->middleware('throttle:5,1');
+
+// Staff invite links.
+Route::middleware(['throttle:20,1'])->group(function () {
+    Route::get('/invites/{token}', [InviteController::class, 'show']);
+    Route::post('/invites/{token}/accept', [InviteController::class, 'accept']);
+});
 
 Route::get('/user', fn (Request $request) => response()->json([
     'user' => new UserResource($request->user()),

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Shop;
 
+use App\Domain\Staff\ShopPermission;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -14,6 +15,12 @@ class UpdateStockRequest extends FormRequest
 {
     public function authorize(): Response
     {
+        // Counting stock is catalog work; flipping sold out is open to more roles.
+        if (($this->has('stock_qty') || $this->has('low_stock_threshold'))
+            && ! $this->user()->canInShop(ShopPermission::ManageCatalog)) {
+            return Response::deny('Your role can mark items sold out but not change stock counts.');
+        }
+
         return Gate::inspect('update', $this->route('product'));
     }
 

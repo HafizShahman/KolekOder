@@ -31,6 +31,24 @@ class Shop extends Model
         'operation_hours' => 'array',
     ];
 
+    /** The owner always has an owner membership, so staff and owners resolve their shop the same way. */
+    protected static function booted(): void
+    {
+        static::created(function (Shop $shop) {
+            if ($shop->user_id) {
+                ShopStaff::firstOrCreate(
+                    ['user_id' => $shop->user_id],
+                    ['shop_id' => $shop->id, 'role' => 'owner', 'status' => ShopStaff::ACTIVE, 'joined_at' => now()]
+                );
+            }
+        });
+    }
+
+    public function staff(): HasMany
+    {
+        return $this->hasMany(ShopStaff::class);
+    }
+
     protected function shopLogo(): Attribute
     {
         return Attribute::get(fn () => app(ShopLogo::class)->url($this->logo_path));

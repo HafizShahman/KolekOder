@@ -8,6 +8,7 @@
             "completed_at": "null",
             "created_at": "string",
             "customer_id": "int",
+            "handled_by": "int",
             "id": "int",
             "is_archived": "bool",
             "notes": "null",

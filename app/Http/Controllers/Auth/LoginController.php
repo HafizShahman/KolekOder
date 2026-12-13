@@ -26,6 +26,13 @@ class LoginController extends Controller
 
         $user = Auth::user();
 
+        // Staff whose access was turned off (or never accepted) cannot sign in.
+        if ($user->role === 'shop' && $user->membership && ! $user->membership->isActive()) {
+            Auth::guard('web')->logout();
+
+            return response()->json(['message' => 'Your access to this shop is turned off. Ask the owner to turn it back on.'], 403);
+        }
+
         return response()->json([
             'message' => 'Login successful',
             'user' => new UserResource($user),

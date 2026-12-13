@@ -8,6 +8,10 @@
             "id": "int",
             "name": "string",
             "role": "string",
+            "shop_permissions": [
+                "string"
+            ],
+            "shop_role": "string",
             "updated_at": "string"
         }
     }

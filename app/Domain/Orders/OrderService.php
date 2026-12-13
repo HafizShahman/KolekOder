@@ -31,14 +31,15 @@ class OrderService
      *
      * @param  array{items: array, customer_id?: int|null, notes?: string|null}  $data
      */
-    public function placeShopOrder(Shop $shop, array $data): Order
+    public function placeShopOrder(Shop $shop, array $data, ?User $actor = null): Order
     {
-        $order = DB::transaction(function () use ($shop, $data) {
+        $order = DB::transaction(function () use ($shop, $data, $actor) {
             [$items, $totalAmount, $totalCups] = $this->priceItems($shop, $data['items'], onlyAvailable: false);
 
             $order = Order::create([
                 'shop_id' => $shop->id,
                 'customer_id' => $data['customer_id'] ?? null,
+                'handled_by' => $actor?->id,
                 'type' => count($data['items']) > 1 ? 'bulk' : 'single',
                 'total_amount' => $totalAmount,
                 'total_cups' => $totalCups,
@@ -117,12 +118,13 @@ class OrderService
      *
      * The order row is locked for the transaction so two concurrent updates
      * cannot both see a non-completed status and award stamps twice.
+     * The first staff member to move the order becomes its handler.
      */
-    public function changeStatus(Order $order, OrderStatus|string $status): Order
+    public function changeStatus(Order $order, OrderStatus|string $status, ?User $actor = null): Order
     {
         $status = $status instanceof OrderStatus ? $status : OrderStatus::from($status);
 
-        DB::transaction(function () use ($order, $status) {
+        DB::transaction(function () use ($order, $status, $actor) {
             $locked = Order::whereKey($order->getKey())->lockForUpdate()->first();
             $from = $locked->status;
 
@@ -135,6 +137,9 @@ class OrderService
             $column = $status->value.'_at';
             if ($status !== OrderStatus::Pending && $locked->{$column} === null) {
                 $attributes[$column] = now();
+            }
+            if ($actor && $locked->handled_by === null) {
+                $attributes['handled_by'] = $actor->id;
             }
             $locked->update($attributes);
             $this->stamps->applyStatusTransition($locked, $from, $status);

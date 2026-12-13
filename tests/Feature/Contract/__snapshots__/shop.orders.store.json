@@ -17,6 +17,7 @@
                 "user_id": "int"
             },
             "customer_id": "int",
+            "handled_by": "int",
             "id": "int",
             "items": [
                 {

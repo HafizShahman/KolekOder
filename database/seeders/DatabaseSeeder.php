@@ -2,8 +2,9 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
 use App\Models\Shop;
+use App\Models\ShopStaff;
+use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -30,12 +31,26 @@ class DatabaseSeeder extends Seeder
             'role' => 'shop',
         ]);
 
-        Shop::create([
+        $shop = Shop::create([
             'user_id' => $shopUser->id,
             'shop_name' => 'Demo Coffee',
             'shop_address' => 'Jalan Demo, 12345',
             'is_active' => true,
         ]);
+
+        // This seeder runs without model events, so add the owner membership here.
+        ShopStaff::create(['shop_id' => $shop->id, 'user_id' => $shopUser->id, 'role' => 'owner', 'status' => ShopStaff::ACTIVE, 'joined_at' => now()]);
+
+        // Demo staff: a cashier and a kitchen account (password "password").
+        foreach (['cashier' => 'Demo Cashier', 'kitchen' => 'Demo Kitchen'] as $role => $name) {
+            $staff = User::create([
+                'name' => $name,
+                'email' => "{$role}@kolekoder.com",
+                'password' => Hash::make('password'),
+                'role' => 'shop',
+            ]);
+            ShopStaff::create(['shop_id' => $shop->id, 'user_id' => $staff->id, 'role' => $role, 'status' => ShopStaff::ACTIVE, 'joined_at' => now()]);
+        }
 
         // Create a sample customer
         User::create([

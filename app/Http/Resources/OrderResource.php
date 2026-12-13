@@ -5,7 +5,7 @@ namespace App\Http\Resources;
 class OrderResource extends ModelResource
 {
     protected array $fields = [
-        'id', 'shop_id', 'customer_id', 'order_number', 'business_date', 'type', 'total_amount', 'total_cups',
+        'id', 'shop_id', 'customer_id', 'handled_by', 'order_number', 'business_date', 'type', 'total_amount', 'total_cups',
         'status', 'preparing_at', 'ready_at', 'completed_at', 'cancelled_at', 'is_archived', 'tracking_token', 'notes', 'created_at', 'updated_at',
     ];
 
@@ -13,5 +13,6 @@ class OrderResource extends ModelResource
         'shop' => ShopResource::class,
         'customer' => CustomerResource::class,
         'items' => OrderItemResource::class,
+        'handler' => StaffUserResource::class,
     ];
 }
