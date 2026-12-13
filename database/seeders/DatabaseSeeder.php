@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Plan;
 use App\Models\Shop;
 use App\Models\ShopStaff;
 use App\Models\User;
@@ -37,6 +38,7 @@ class DatabaseSeeder extends Seeder
             'shop_address' => 'Jalan Demo, 12345',
             'is_active' => true,
         ]);
+        $shop->forceFill(['plan_id' => Plan::where('slug', 'pro')->value('id')])->save();
 
         // This seeder runs without model events, so add the owner membership here.
         ShopStaff::create(['shop_id' => $shop->id, 'user_id' => $shopUser->id, 'role' => 'owner', 'status' => ShopStaff::ACTIVE, 'joined_at' => now()]);

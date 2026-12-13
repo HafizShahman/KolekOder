@@ -84,6 +84,11 @@ class Shop extends Model
         return $this->hasMany(Order::class);
     }
 
+    public function plan(): BelongsTo
+    {
+        return $this->belongsTo(Plan::class);
+    }
+
     public function subscriptions(): HasMany
     {
         return $this->hasMany(ShopSubscription::class);

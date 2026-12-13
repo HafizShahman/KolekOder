@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\PlanController;
 use App\Http\Controllers\Admin\SubscriptionController;
 use App\Http\Controllers\Admin\TenantController;
 use Illuminate\Support\Facades\Route;
@@ -16,6 +17,12 @@ Route::middleware(['auth:sanctum', 'role:system_owner'])->prefix('admin')->group
 
     Route::get('/tenants/{shop}/subscriptions', [SubscriptionController::class, 'apiIndex']);
     Route::post('/tenants/{shop}/subscriptions', [SubscriptionController::class, 'apiStore']);
+
+    Route::get('/plans', [PlanController::class, 'index']);
+    Route::post('/plans', [PlanController::class, 'store']);
+    Route::put('/plans/reorder', [PlanController::class, 'reorder']);
+    Route::put('/plans/{plan}', [PlanController::class, 'update']);
+    Route::delete('/plans/{plan}', [PlanController::class, 'destroy']);
 
     Route::post('/recalculate-points', [DashboardController::class, 'apiRecalculatePoints']);
 });
