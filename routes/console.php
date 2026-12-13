@@ -1,8 +1,11 @@
 <?php
 
 use App\Domain\Notifications\WebPushCrypto;
+use App\Domain\Orders\OrderService;
+use App\Domain\Payments\PaymentService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -14,3 +17,9 @@ Artisan::command('webpush:keys', function () {
     $this->line('VAPID_PRIVATE_KEY='.$keys['private']);
     $this->line('VAPID_SUBJECT=mailto:you@example.com');
 })->purpose('Generate a VAPID key pair for web push (add it to .env)');
+
+Artisan::command('payments:expire', function (PaymentService $payments, OrderService $orders) {
+    $this->info($payments->expireStale($orders).' unpaid online orders cancelled.');
+})->purpose('Cancel online orders that were not paid in time');
+
+Schedule::command('payments:expire')->everyFiveMinutes()->withoutOverlapping();

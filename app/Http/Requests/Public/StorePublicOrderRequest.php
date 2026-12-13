@@ -22,6 +22,8 @@ class StorePublicOrderRequest extends FormRequest
             'table_token' => 'nullable|string|max:32',
             'pickup_at' => 'nullable|date',
             'voucher_code' => 'nullable|string|max:40',
+            'payment' => 'nullable|in:counter,fpx,duitnow_qr',
+            'customer_email' => 'nullable|email|max:255',
         ];
     }
 }

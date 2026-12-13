@@ -79,6 +79,7 @@
             "type": "string",
             "updated_at": "string"
         },
+        "payment_url": "null",
         "tracking_token": "string"
     }
 }

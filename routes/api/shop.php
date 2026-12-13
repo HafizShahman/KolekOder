@@ -6,6 +6,7 @@ use App\Http\Controllers\Shop\DashboardController;
 use App\Http\Controllers\Shop\LoyaltyController;
 use App\Http\Controllers\Shop\OrderController;
 use App\Http\Controllers\Shop\OrderingController;
+use App\Http\Controllers\Shop\PaymentSettingsController;
 use App\Http\Controllers\Shop\RedemptionController;
 use App\Http\Controllers\Shop\SettingController;
 use App\Http\Controllers\Shop\StaffController;
@@ -84,6 +85,8 @@ Route::middleware(['auth:sanctum', 'role:shop', 'shop.can'])->prefix('shop')->gr
         Route::put('/settings/colors', [SettingController::class, 'apiUpdateColor']);
 
         Route::put('/settings/ordering', [OrderingController::class, 'update']);
+        Route::get('/settings/payments', [PaymentSettingsController::class, 'show']);
+        Route::put('/settings/payments', [PaymentSettingsController::class, 'update']);
         Route::post('/settings/tables', [OrderingController::class, 'store']);
         Route::put('/settings/tables/{table}', [OrderingController::class, 'updateTable']);
         Route::post('/settings/tables/{table}/rotate', [OrderingController::class, 'rotate']);

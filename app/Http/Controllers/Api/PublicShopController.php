@@ -7,7 +7,9 @@ use App\Domain\Loyalty\VoucherService;
 use App\Domain\Ordering\PickupSlots;
 use App\Domain\Ordering\TableService;
 use App\Domain\Orders\OrderService;
+use App\Domain\Orders\OrderStatus;
 use App\Domain\Orders\ShopClosedException;
+use App\Domain\Payments\PaymentService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Public\StorePublicOrderRequest;
 use App\Http\Resources\CategoryResource;
@@ -16,16 +18,18 @@ use App\Http\Resources\ProductResource;
 use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Shop;
 use Illuminate\Http\Request;
+use Throwable;
 
 class PublicShopController extends Controller
 {
     /**
      * Get basic shop branding info by its initial.
      */
-    public function getShop($initial, PromoEngine $engine)
+    public function getShop($initial, PromoEngine $engine, PaymentService $payments)
     {
         $shop = Shop::where('initial', $initial)->where('is_active', true)->firstOrFail();
 
@@ -36,6 +40,8 @@ class PublicShopController extends Controller
                 'color_setting', 'redemption_threshold', 'redemption_reward', 'is_active',
                 'operation_hours', 'day_start_time', 'tables_enabled', 'pickup_scheduling_enabled',
             ]),
+            // How customers can pay at checkout.
+            'payments' => ['online' => $payments->onlineAvailable($shop), 'counter' => (bool) $shop->pay_at_counter || ! $payments->onlineAvailable($shop)],
             // Stamp promos running today, for the menu banner (vouchers stay private).
             'promos' => $engine->visiblePromos($shop)->map->only(['id', 'name', 'type', 'description', 'multiplier', 'bonus_stamps', 'ends_at'])->values(),
         ]);
@@ -112,8 +118,14 @@ class PublicShopController extends Controller
             ->where('tracking_token', $request->token)
             ->firstOrFail();
 
+        $pending = $order->payment_status === 'awaiting'
+            ? Payment::where('order_id', $order->id)->where('status', 'pending')->latest('id')->first()
+            : null;
+
         return response()->json([
             'order' => new OrderResource($order),
+            // Waiting for online payment: where to pay (the link from checkout).
+            'payment' => $pending ? ['status' => 'pending', 'url' => $pending->url, 'method' => $pending->method] : null,
             // For the receipt's "+N stamps · now M": the card's balance at this shop.
             'stamps_balance' => $order->customer_id ? Customer::whereKey($order->customer_id)->value('collect_points') : null,
         ]);
@@ -123,20 +135,42 @@ class PublicShopController extends Controller
      * Store a new public (guest or authenticated) order.
      * Total is always recalculated server-side from actual product prices.
      */
-    public function storeOrder(StorePublicOrderRequest $request, OrderService $orders)
+    public function storeOrder(StorePublicOrderRequest $request, OrderService $orders, PaymentService $payments)
     {
         $shop = Shop::where('id', $request->validated('shop_id'))->where('is_active', true)->firstOrFail();
 
+        $data = $request->validated();
+        $user = auth('sanctum')->user();
+
         try {
-            $order = $orders->placePublicOrder($shop, $request->validated(), auth('sanctum')->user());
+            $order = $orders->placePublicOrder($shop, $data, $user);
         } catch (ShopClosedException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        $paymentUrl = null;
+        if ($order->payment_status === 'awaiting') {
+            try {
+                $paymentUrl = $payments->startForOrder($order, $data['payment'], [
+                    'name' => $data['customer_name'],
+                    'phone' => $data['customer_phone'] ?? null,
+                    'email' => $data['customer_email'] ?? $user?->email,
+                ])->url;
+            } catch (Throwable $e) {
+                report($e);
+                // Nothing was charged: give the stock and voucher back.
+                $order->update(['payment_status' => 'unpaid']);
+                $orders->changeStatus($order, OrderStatus::Cancelled);
+
+                return response()->json(['message' => 'Online payment is not available right now. Try again, or pay at the counter.'], 503);
+            }
         }
 
         return response()->json([
             'message' => 'Order placed successfully',
             'order' => new OrderResource($order->fresh(['shop', 'items'])),
             'tracking_token' => $order->tracking_token,
+            'payment_url' => $paymentUrl,
         ]);
     }
 }

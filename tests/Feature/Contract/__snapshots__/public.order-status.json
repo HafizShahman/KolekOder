@@ -95,6 +95,7 @@
             "updated_at": "string",
             "voucher": "null"
         },
+        "payment": "null",
         "stamps_balance": "int"
     }
 }

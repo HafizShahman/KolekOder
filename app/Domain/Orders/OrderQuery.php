@@ -27,6 +27,7 @@ class OrderQuery
         $query = Order::with(['customer', 'items.product', 'table', 'handler'])
             ->where('shop_id', $shop->id)
             ->where('is_archived', false)
+            ->where('payment_status', '!=', 'awaiting') // online orders show once paid
             ->latest();
 
         if (! empty($filters['status'])) {
@@ -57,6 +58,7 @@ class OrderQuery
         return Order::with(['customer', 'items.product', 'table'])
             ->where('shop_id', $shop->id)
             ->where('is_archived', false)
+            ->where('payment_status', '!=', 'awaiting')
             ->whereIn('status', [OrderStatus::Pending->value, OrderStatus::Preparing->value, OrderStatus::Ready->value])
             ->orderByRaw('coalesce(pickup_at, created_at)')
             ->limit(200)
@@ -83,7 +85,7 @@ class OrderQuery
      */
     public function activeStats(Shop $shop, array $filters): array
     {
-        $base = Order::where('shop_id', $shop->id)->where('is_archived', false);
+        $base = Order::where('shop_id', $shop->id)->where('is_archived', false)->where('payment_status', '!=', 'awaiting');
         $this->applyCreatedRange($base, $filters);
 
         return [

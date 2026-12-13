@@ -1,6 +1,10 @@
 {
     "status": 200,
     "shape": {
+        "payments": {
+            "counter": "bool",
+            "online": "bool"
+        },
         "promos": [],
         "shop": {
             "color_setting": {

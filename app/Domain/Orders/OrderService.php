@@ -15,12 +15,15 @@ use App\Jobs\SendPush;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Shop;
+use App\Models\ShopPaymentAccount;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Placing orders and moving them through their statuses.
@@ -112,7 +115,11 @@ class OrderService
             throw new ShopClosedException;
         }
 
-        return DB::transaction(function () use ($shop, $data, $user) {
+        // Online payment holds the order from the shop until it is paid.
+        $online = in_array($data['payment'] ?? 'counter', ['fpx', 'duitnow_qr'], true);
+        $this->assertPaymentChoice($shop, $online);
+
+        return DB::transaction(function () use ($shop, $data, $user, $online) {
             $fulfilment = $this->fulfilment($shop, $data);
 
             [$items, $totalAmount, $totalCups] = $this->priceItems($shop, $data['items'], onlyAvailable: true);
@@ -138,6 +145,7 @@ class OrderService
                 'tracking_token' => bin2hex(random_bytes(16)),
                 ...$fulfilment,
                 'notes' => "Public Order: {$name}".($phone ? " ({$phone})" : ''),
+                'payment_status' => $online ? 'awaiting' : 'unpaid',
             ]);
 
             foreach ($items as $item) {
@@ -146,7 +154,9 @@ class OrderService
 
             $this->stock->deduct($this->quantitiesOf($items));
 
-            broadcast(new NewOrderReceived($order->fresh(['shop', 'items.product', 'customer', 'table'])));
+            if (! $online) {
+                broadcast(new NewOrderReceived($order->fresh(['shop', 'items.product', 'customer', 'table'])));
+            }
 
             return $order;
         });
@@ -184,6 +194,8 @@ class OrderService
             // Cancelling a paid order means the money goes back.
             if ($status === OrderStatus::Cancelled && $locked->payment_status === 'paid') {
                 $attributes['payment_status'] = 'refunded';
+                // Online: the shop sends the money back from Billplz or the bank (Billplz has no bill refund API).
+                Payment::where('order_id', $locked->id)->where('status', 'paid')->update(['status' => 'refunded']);
             }
             $locked->update($attributes);
             $this->stamps->applyStatusTransition($locked, $from, $status);
@@ -206,6 +218,18 @@ class OrderService
         }
 
         return $order;
+    }
+
+    /** Online needs the shop's Billplz account; counter needs the shop to allow it. */
+    private function assertPaymentChoice(Shop $shop, bool $online): void
+    {
+        $hasOnline = ShopPaymentAccount::where('shop_id', $shop->id)->where('is_active', true)->exists();
+        if ($online && ! $hasOnline) {
+            throw ValidationException::withMessages(['payment' => 'This shop does not take online payment yet. Pay at the counter.']);
+        }
+        if (! $online && ! $shop->pay_at_counter && $hasOnline) {
+            throw ValidationException::withMessages(['payment' => 'This shop takes online payment only.']);
+        }
     }
 
     /** Push "your order is ready" to a signed-in customer's browsers. */
