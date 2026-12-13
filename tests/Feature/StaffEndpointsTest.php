@@ -32,7 +32,7 @@ class StaffEndpointsTest extends TestCase
             ->assertOk()
             ->assertJsonPath('seats.used', 1)
             ->assertJsonPath('staff.0.role', 'owner')
-            ->assertJsonCount(7, 'permissions');
+            ->assertJsonCount(8, 'permissions');
 
         $url = $this->postJson('/api/v1/shop/staff', ['name' => 'Jason', 'email' => 'jason@example.com', 'role' => 'cashier'])
             ->assertCreated()

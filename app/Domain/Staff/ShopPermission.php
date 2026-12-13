@@ -10,6 +10,7 @@ enum ShopPermission: string
     case ManageCatalog = 'manage_catalog';
     case MarkSoldOut = 'mark_sold_out';
     case Redeem = 'redeem';
+    case AdjustStamps = 'adjust_stamps';
     case ViewInsights = 'view_insights';
     case ManageShop = 'manage_shop';
 
@@ -21,6 +22,7 @@ enum ShopPermission: string
             self::ManageCatalog => 'Edit catalog, prices & stock',
             self::MarkSoldOut => 'Mark items sold out',
             self::Redeem => 'Redeem rewards',
+            self::AdjustStamps => 'Adjust customer stamps',
             self::ViewInsights => 'View insights & export',
             self::ManageShop => 'Staff, billing & settings',
         };

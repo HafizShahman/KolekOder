@@ -34,6 +34,10 @@ Route::middleware(['auth:sanctum', 'role:shop', 'shop.can'])->prefix('shop')->gr
         Route::get('/settings/ordering', [OrderingController::class, 'show']);
         Route::get('/customers', [CustomerController::class, 'apiIndex']);
         Route::post('/customers', [CustomerController::class, 'apiStore']);
+        Route::get('/customers/export', [CustomerController::class, 'export'])->middleware('shop.can:view_insights');
+        Route::get('/customers/{customer}', [CustomerController::class, 'show']);
+        Route::put('/customers/{customer}', [CustomerController::class, 'update']);
+        Route::post('/customers/{customer}/adjust', [CustomerController::class, 'adjust'])->middleware('shop.can:adjust_stamps');
     });
 
     // Sold-out switches are open to every role that can mark items sold out;

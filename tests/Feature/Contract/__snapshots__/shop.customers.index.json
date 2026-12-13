@@ -8,6 +8,7 @@
                     "collect_points": "int",
                     "created_at": "string",
                     "id": "int",
+                    "last_visit_at": "string",
                     "name": "string",
                     "notes": "null",
                     "orders_count": "int",
@@ -15,7 +16,8 @@
                     "shop_id": "int",
                     "total_spent": "int",
                     "updated_at": "string",
-                    "user_id": "int"
+                    "user_id": "int",
+                    "visits": "int"
                 }
             ],
             "first_page_url": "string",
@@ -39,6 +41,11 @@
         },
         "favorites": {
             "1": "string"
+        },
+        "summary": {
+            "active_this_month": "int",
+            "members": "int",
+            "returning_rate": "int"
         }
     }
 }

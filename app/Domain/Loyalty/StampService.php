@@ -51,7 +51,8 @@ class StampService
     }
 
     /**
-     * Rebuild every customer's balance from their completed orders.
+     * Rebuild every customer's balance: stamps from completed orders, minus
+     * rewards redeemed, plus or minus manual adjustments.
      *
      * @return int number of customers whose balance changed
      */
@@ -60,9 +61,11 @@ class StampService
         $changed = 0;
 
         foreach (Customer::all() as $customer) {
-            $expected = (int) Order::where('customer_id', $customer->id)
+            $expected = max(0, (int) Order::where('customer_id', $customer->id)
                 ->where('status', OrderStatus::Completed)
-                ->sum('total_cups');
+                ->sum('total_cups')
+                - (int) $customer->redemptions()->where('status', 'used')->sum('points_used')
+                + (int) $customer->stampAdjustments()->sum('amount'));
 
             if ($customer->collect_points !== $expected) {
                 $customer->update(['collect_points' => $expected]);

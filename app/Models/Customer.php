@@ -23,6 +23,16 @@ class Customer extends Model
         return $this->belongsTo(Shop::class);
     }
 
+    public function stampAdjustments(): HasMany
+    {
+        return $this->hasMany(StampAdjustment::class);
+    }
+
+    public function redemptions(): HasMany
+    {
+        return $this->hasMany(Redemption::class);
+    }
+
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);
