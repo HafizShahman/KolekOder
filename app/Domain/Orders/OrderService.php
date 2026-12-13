@@ -1,0 +1,240 @@
+<?php
+
+namespace App\Domain\Orders;
+
+use App\Domain\Loyalty\StampService;
+use App\Events\NewOrderReceived;
+use App\Events\OrderStatusUpdated;
+use App\Models\Customer;
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\Shop;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Placing orders and moving them through their statuses.
+ *
+ * Prices are always recalculated server-side from the shop's products.
+ */
+class OrderService
+{
+    public function __construct(private StampService $stamps)
+    {
+    }
+
+    /**
+     * An order keyed in by the shop at the counter.
+     *
+     * @param  array{items: array, customer_id?: int|null, notes?: string|null}  $data
+     */
+    public function placeShopOrder(Shop $shop, array $data): Order
+    {
+        $order = DB::transaction(function () use ($shop, $data) {
+            [$items, $totalAmount, $totalCups] = $this->priceItems($shop, $data['items'], onlyAvailable: false);
+
+            $order = Order::create([
+                'shop_id' => $shop->id,
+                'customer_id' => $data['customer_id'] ?? null,
+                'type' => count($data['items']) > 1 ? 'bulk' : 'single',
+                'total_amount' => $totalAmount,
+                'total_cups' => $totalCups,
+                'status' => 'pending',
+                'notes' => $data['notes'] ?? null,
+            ]);
+
+            // Shop orders store "no addons" as null (public orders use []).
+            foreach ($items as $item) {
+                $item['addons'] = $item['addons'] ?: null;
+                $order->items()->create($item);
+            }
+
+            return $order;
+        });
+
+        broadcast(new NewOrderReceived($order))->toOthers();
+
+        return $order;
+    }
+
+    /**
+     * A QR order from the public menu, by a guest or a signed-in customer.
+     *
+     * @param  array{items: array, customer_name: string, customer_phone?: string|null}  $data
+     *
+     * @throws ShopClosedException
+     */
+    public function placePublicOrder(Shop $shop, array $data, ?User $user = null): Order
+    {
+        if ($shop->isClosed()) {
+            throw new ShopClosedException;
+        }
+
+        return DB::transaction(function () use ($shop, $data, $user) {
+            [$items, $totalAmount, $totalCups] = $this->priceItems($shop, $data['items'], onlyAvailable: true);
+
+            // The customer comes from the auth token only, never the request body.
+            $customerId = null;
+            if ($user) {
+                $customerId = Customer::firstOrCreate(
+                    ['user_id' => $user->id, 'shop_id' => $shop->id],
+                    ['name' => $data['customer_name'], 'phone' => $data['customer_phone'] ?? null]
+                )->id;
+            }
+
+            $name = strip_tags((string) $data['customer_name']);
+            $phone = strip_tags((string) ($data['customer_phone'] ?? ''));
+
+            $order = Order::create([
+                'shop_id' => $shop->id,
+                'customer_id' => $customerId,
+                'total_amount' => $totalAmount,
+                'total_cups' => $totalCups,
+                'status' => 'pending',
+                'tracking_token' => bin2hex(random_bytes(16)),
+                'notes' => "Public Order: {$name}" . ($phone ? " ({$phone})" : ''),
+            ]);
+
+            foreach ($items as $item) {
+                $order->items()->create($item);
+            }
+
+            broadcast(new NewOrderReceived($order->fresh(['shop', 'items.product', 'customer'])));
+
+            return $order;
+        });
+    }
+
+    /**
+     * Move an order to a new status and keep loyalty stamps in step.
+     *
+     * The order row is locked for the transaction so two concurrent updates
+     * cannot both see a non-completed status and award stamps twice.
+     */
+    public function changeStatus(Order $order, string $status): Order
+    {
+        DB::transaction(function () use ($order, $status) {
+            $locked = Order::whereKey($order->getKey())->lockForUpdate()->first();
+            $from = $locked->status;
+
+            if ($from === $status) {
+                return;
+            }
+
+            $locked->update(['status' => $status]);
+            $this->stamps->applyStatusTransition($locked, $from, $status);
+        });
+
+        $order->refresh();
+        broadcast(new OrderStatusUpdated($order->fresh()));
+
+        return $order;
+    }
+
+    /**
+     * Archive the shop's finished (completed or cancelled) orders.
+     * Active orders are never archived.
+     */
+    public function archiveFinished(Shop $shop): int
+    {
+        return Order::where('shop_id', $shop->id)
+            ->where('is_archived', false)
+            ->whereIn('status', ['completed', 'cancelled'])
+            ->update(['is_archived' => true]);
+    }
+
+    /**
+     * Link a recent guest order (placed while signed out) to a customer
+     * account. Stamps are awarded straight away if it is already completed.
+     *
+     * @return array{order: Order, customer: Customer, stamps: int}|null null when
+     *         the order is unknown, already claimed or older than 48 hours
+     */
+    public function claimGuestOrder(User $user, int $orderId, string $trackingToken): ?array
+    {
+        $order = Order::where('id', $orderId)
+            ->where('tracking_token', $trackingToken)
+            ->whereNull('customer_id')
+            ->where('created_at', '>=', now()->subHours(48))
+            ->first();
+
+        if (! $order) {
+            return null;
+        }
+
+        return DB::transaction(function () use ($user, $order) {
+            $customer = Customer::firstOrCreate(
+                ['user_id' => $user->id, 'shop_id' => $order->shop_id],
+                ['name' => $user->name, 'phone' => null, 'collect_points' => 0]
+            );
+
+            $order->update(['customer_id' => $customer->id]);
+
+            $stamps = 0;
+            if ($order->status === 'completed') {
+                $stamps = (int) $order->total_cups;
+                $this->stamps->award($customer, $stamps);
+            }
+
+            return ['order' => $order->fresh(), 'customer' => $customer->fresh(), 'stamps' => $stamps];
+        });
+    }
+
+    /**
+     * Price each requested line from the shop's own products.
+     *
+     * @return array{0: list<array>, 1: float, 2: int} [item rows, total amount, total cups]
+     */
+    private function priceItems(Shop $shop, array $lines, bool $onlyAvailable): array
+    {
+        $rows = [];
+        $totalAmount = 0.0;
+        $totalCups = 0;
+
+        foreach ($lines as $line) {
+            $product = Product::with(['variants', 'addons'])
+                ->where('id', $line['product_id'])
+                ->where('shop_id', $shop->id)
+                ->when($onlyAvailable, fn ($q) => $q->where('is_available', true))
+                ->firstOrFail();
+
+            $qty = (int) $line['quantity'];
+            $unitPrice = (float) $product->price;
+
+            if (! empty($line['variant'])) {
+                $variant = $product->variants->where('name', $line['variant'])->first();
+                if ($variant) {
+                    $unitPrice += (float) $variant->price_modifier;
+                }
+            }
+
+            $addons = [];
+            foreach ($line['addons'] ?? [] as $addonId) {
+                $addon = $product->addons->find($addonId);
+                if ($addon) {
+                    $unitPrice += (float) $addon->price;
+                    $addons[] = ['id' => $addon->id, 'name' => $addon->name, 'price' => $addon->price];
+                }
+            }
+
+            $subtotal = $unitPrice * $qty;
+            $totalAmount += $subtotal;
+            $totalCups += $qty;
+
+            // Strip any markup from the free-text note before storing it.
+            $note = trim(strip_tags((string) ($line['note'] ?? '')));
+
+            $rows[] = [
+                'product_id' => $product->id,
+                'quantity' => $qty,
+                'unit_price' => $unitPrice,
+                'subtotal' => $subtotal,
+                'variant' => $line['variant'] ?? null,
+                'addons' => $addons,
+                'note' => $note !== '' ? $note : null,
+            ];
+        }
+
+        return [$rows, $totalAmount, $totalCups];
+    }
+}

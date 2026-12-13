@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Customer;
 
+use App\Domain\Orders\OrderQuery;
 use App\Http\Controllers\Controller;
+use App\Http\Resources\OrderResource;
 use App\Models\Customer;
 use App\Models\Order;
 use Illuminate\Http\Request;
@@ -37,37 +39,21 @@ class OrderController extends Controller
         return view('customer.orders.show', compact('order'));
     }
 
-    public function apiIndex(Request $request)
+    public function apiIndex(Request $request, OrderQuery $query)
     {
-        $user = auth()->user();
-        $customerIds = Customer::where('user_id', $user->id)->pluck('id');
-
-        $query = Order::with(['shop', 'items.product'])
-            ->whereIn('customer_id', $customerIds)
-            ->latest();
-
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-
-        $orders = $query->paginate(15);
+        $orders = $query->forCustomerUser($request->user(), $request->input('status') ?: null);
 
         return response()->json([
-            'orders' => $orders
+            'orders' => $orders->through(fn ($o) => new OrderResource($o)),
         ]);
     }
 
     public function apiShow(Order $order)
     {
-        $user = auth()->user();
-        $customerIds = Customer::where('user_id', $user->id)->pluck('id');
-
-        if (!$customerIds->contains($order->customer_id)) {
-            return response()->json(['message' => 'Unauthorized Access'], 403);
-        }
+        $this->authorize('view', $order);
 
         return response()->json([
-            'order' => $order->load(['shop', 'items.product'])
+            'order' => new OrderResource($order->load(['shop', 'items.product'])),
         ]);
     }
 }

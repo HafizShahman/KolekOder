@@ -5,6 +5,7 @@
             "items": [
                 "string"
             ]
-        }
+        },
+        "message": "string"
     }
 }

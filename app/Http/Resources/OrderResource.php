@@ -1,0 +1,17 @@
+<?php
+
+namespace App\Http\Resources;
+
+class OrderResource extends ModelResource
+{
+    protected array $fields = [
+        'id', 'shop_id', 'customer_id', 'order_number', 'business_date', 'type', 'total_amount', 'total_cups',
+        'status', 'is_archived', 'tracking_token', 'notes', 'created_at', 'updated_at',
+    ];
+
+    protected array $relations = [
+        'shop' => ShopResource::class,
+        'customer' => CustomerResource::class,
+        'items' => OrderItemResource::class,
+    ];
+}

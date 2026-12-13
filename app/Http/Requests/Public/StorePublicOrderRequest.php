@@ -1,0 +1,23 @@
+<?php
+
+namespace App\Http\Requests\Public;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class StorePublicOrderRequest extends FormRequest
+{
+    public function rules(): array
+    {
+        return [
+            'shop_id' => 'required|exists:shops,id',
+            'items' => 'required|array|min:1',
+            'items.*.product_id' => 'required|integer',
+            'items.*.quantity' => 'required|integer|min:1',
+            'items.*.variant' => 'nullable|string',
+            'items.*.addons' => 'nullable|array',
+            'items.*.note' => 'nullable|string|max:200',
+            'customer_name' => 'required|string|max:255',
+            'customer_phone' => 'nullable|string|max:30',
+        ];
+    }
+}
