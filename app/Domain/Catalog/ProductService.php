@@ -23,13 +23,14 @@ class ProductService
     }
 
     /**
-     * @param  array{name: string, price: numeric, variants?: array, addons?: array}  $data
+     * @param  array{name: string, price: numeric, category_id?: int|null, variants?: array, addons?: array}  $data
      */
     public function create(Shop $shop, array $data, ?UploadedFile $image = null): Product
     {
         return DB::transaction(function () use ($shop, $data, $image) {
             $product = Product::create(array_filter([
                 'shop_id' => $shop->id,
+                'category_id' => $data['category_id'] ?? null,
                 'name' => $data['name'],
                 'price' => $data['price'],
                 'image' => $image ? $this->toDataUri($image) : null,
@@ -51,12 +52,16 @@ class ProductService
      * given lists: rows with an id are updated, rows without one are
      * created, and any existing row left out is deleted.
      *
-     * @param  array{name: string, price: numeric, variants?: array|null, addons?: array|null}  $data
+     * @param  array{name: string, price: numeric, category_id?: int|null, variants?: array|null, addons?: array|null}  $data
      */
     public function update(Product $product, array $data, ?UploadedFile $image = null): Product
     {
         return DB::transaction(function () use ($product, $data, $image) {
             $attributes = ['name' => $data['name'], 'price' => $data['price']];
+            // Only touch the category when the request sends one (older clients don't).
+            if (array_key_exists('category_id', $data)) {
+                $attributes['category_id'] = $data['category_id'];
+            }
             if ($image) {
                 $attributes['image'] = $this->toDataUri($image);
             }

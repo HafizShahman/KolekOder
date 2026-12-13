@@ -2,11 +2,14 @@
 
 namespace App\Domain\Orders;
 
+use App\Domain\Catalog\OutOfStockException;
+use App\Domain\Catalog\StockService;
 use App\Domain\Loyalty\StampService;
 use App\Events\NewOrderReceived;
 use App\Events\OrderStatusUpdated;
 use App\Models\Customer;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
@@ -16,10 +19,12 @@ use Illuminate\Support\Facades\DB;
  * Placing orders and moving them through their statuses.
  *
  * Prices are always recalculated server-side from the shop's products.
+ * Sold-out items are refused and tracked stock is taken off as orders are
+ * placed, and put back when an order is cancelled.
  */
 class OrderService
 {
-    public function __construct(private StampService $stamps) {}
+    public function __construct(private StampService $stamps, private StockService $stock) {}
 
     /**
      * An order keyed in by the shop at the counter.
@@ -46,6 +51,8 @@ class OrderService
                 $item['addons'] = $item['addons'] ?: null;
                 $order->items()->create($item);
             }
+
+            $this->stock->deduct($this->quantitiesOf($items));
 
             return $order;
         });
@@ -97,6 +104,8 @@ class OrderService
                 $order->items()->create($item);
             }
 
+            $this->stock->deduct($this->quantitiesOf($items));
+
             broadcast(new NewOrderReceived($order->fresh(['shop', 'items.product', 'customer'])));
 
             return $order;
@@ -123,6 +132,13 @@ class OrderService
 
             $locked->update(['status' => $status]);
             $this->stamps->applyStatusTransition($locked, $from, $status);
+
+            // Cancelling gives the stock back; re-opening takes it again.
+            if ($status === OrderStatus::Cancelled) {
+                $this->stock->restore($this->quantitiesOf($locked->items));
+            } elseif ($from === OrderStatus::Cancelled) {
+                $this->stock->deduct($this->quantitiesOf($locked->items), strict: false);
+            }
         });
 
         $order->refresh();
@@ -184,6 +200,8 @@ class OrderService
      * Price each requested line from the shop's own products.
      *
      * @return array{0: list<array>, 1: float, 2: int} [item rows, total amount, total cups]
+     *
+     * @throws OutOfStockException
      */
     private function priceItems(Shop $shop, array $lines, bool $onlyAvailable): array
     {
@@ -199,6 +217,7 @@ class OrderService
                 ->firstOrFail();
 
             $qty = (int) $line['quantity'];
+            $this->stock->assertCanSell($product, $line['variant'] ?? null, $qty);
             $unitPrice = (float) $product->price;
 
             if (! empty($line['variant'])) {
@@ -236,5 +255,22 @@ class OrderService
         }
 
         return [$rows, $totalAmount, $totalCups];
+    }
+
+    /**
+     * Total quantity per product.
+     *
+     * @param  iterable<array|OrderItem>  $items
+     * @return array<int, int>
+     */
+    private function quantitiesOf(iterable $items): array
+    {
+        $quantities = [];
+        foreach ($items as $item) {
+            $id = (int) $item['product_id'];
+            $quantities[$id] = ($quantities[$id] ?? 0) + (int) $item['quantity'];
+        }
+
+        return $quantities;
     }
 }

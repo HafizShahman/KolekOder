@@ -6,8 +6,10 @@ use App\Domain\Orders\OrderService;
 use App\Domain\Orders\ShopClosedException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Public\StorePublicOrderRequest;
+use App\Http\Resources\CategoryResource;
 use App\Http\Resources\OrderResource;
 use App\Http\Resources\ProductResource;
+use App\Models\Category;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Shop;
@@ -43,7 +45,13 @@ class PublicShopController extends Controller
             ->orderBy('sort_order')
             ->get();
 
-        return response()->json(['products' => ProductResource::collection($products)]);
+        // Sold-out items stay in the list (greyed on the menu); categories drive the tabs.
+        $categories = Category::where('shop_id', $shop->id)->orderBy('sort_order')->orderBy('id')->get();
+
+        return response()->json([
+            'products' => ProductResource::collection($products),
+            'categories' => CategoryResource::collection($categories),
+        ]);
     }
 
     /**

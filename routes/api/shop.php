@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Shop\CatalogController;
 use App\Http\Controllers\Shop\CustomerController;
 use App\Http\Controllers\Shop\DashboardController;
 use App\Http\Controllers\Shop\OrderController;
@@ -36,6 +37,16 @@ Route::middleware(['auth:sanctum', 'role:shop'])->prefix('shop')->group(function
     Route::put('/settings/products/{product}', [SettingController::class, 'apiUpdateProduct']);
     Route::patch('/settings/products/{product}/toggle', [SettingController::class, 'apiToggleProduct']);
     Route::delete('/settings/products/{product}', [SettingController::class, 'apiDestroyProduct']);
+    Route::patch('/settings/products/{product}/stock', [CatalogController::class, 'updateStock']);
+    Route::patch('/settings/products/{product}/variants/{variant}/sold-out', [CatalogController::class, 'updateVariantSoldOut']);
+
+    Route::get('/settings/categories', [CatalogController::class, 'categories']);
+    Route::post('/settings/categories', [CatalogController::class, 'storeCategory']);
+    Route::put('/settings/categories/reorder', [CatalogController::class, 'reorderCategories']);
+    Route::put('/settings/categories/{category}', [CatalogController::class, 'updateCategory']);
+    Route::delete('/settings/categories/{category}', [CatalogController::class, 'destroyCategory']);
+
+    Route::get('/stock/low', [CatalogController::class, 'lowStock']);
 
     Route::get('/redemptions', [RedemptionController::class, 'apiIndex']);
     Route::post('/redemptions/verify', [RedemptionController::class, 'apiVerify']);

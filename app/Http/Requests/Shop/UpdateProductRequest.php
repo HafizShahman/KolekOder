@@ -5,6 +5,7 @@ namespace App\Http\Requests\Shop;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class UpdateProductRequest extends FormRequest
 {
@@ -19,6 +20,7 @@ class UpdateProductRequest extends FormRequest
             'name' => 'required|string|max:255',
             'price' => 'required|numeric|min:0',
             'image' => 'nullable|image|max:512',
+            'category_id' => ['nullable', 'integer', Rule::exists('categories', 'id')->where('shop_id', $this->user()->shop?->id)],
             'variants' => 'nullable|array',
             'variants.*.id' => 'nullable|integer|exists:product_variants,id',
             'variants.*.name' => 'required|string|max:50',

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Shop;
 
 use App\Domain\Accounts\AccountService;
+use App\Domain\Catalog\CategoryService;
 use App\Domain\Catalog\ProductService;
 use App\Domain\Catalog\ShopSettingsService;
 use App\Http\Controllers\Controller;
@@ -13,6 +14,7 @@ use App\Http\Requests\Shop\StoreProductRequest;
 use App\Http\Requests\Shop\UpdateProductRequest;
 use App\Http\Requests\Shop\UpdateShopColorsRequest;
 use App\Http\Requests\Shop\UpdateShopSettingsRequest;
+use App\Http\Resources\CategoryResource;
 use App\Http\Resources\ProductResource;
 use App\Http\Resources\ShopResource;
 use App\Http\Resources\UserResource;
@@ -25,6 +27,7 @@ class SettingController extends Controller
         private ProductService $products,
         private ShopSettingsService $settings,
         private AccountService $accounts,
+        private CategoryService $categories,
     ) {}
 
     // ─── Legacy Blade pages (removed in #3) ──────────────────────
@@ -66,6 +69,7 @@ class SettingController extends Controller
 
         return response()->json([
             'products' => ProductResource::collection($this->products->forShop($shop)),
+            'categories' => CategoryResource::collection($this->categories->forShop($shop)),
             'shop' => new ShopResource($shop),
         ]);
     }
