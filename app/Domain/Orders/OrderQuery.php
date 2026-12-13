@@ -49,7 +49,7 @@ class OrderQuery
     /**
      * Status counts for the same unarchived set (date range only).
      *
-     * @return array{total: int, pending: int, preparing: int, completed: int}
+     * @return array{total: int, pending: int, preparing: int, ready: int, completed: int}
      */
     public function activeStats(Shop $shop, array $filters): array
     {
@@ -60,6 +60,7 @@ class OrderQuery
             'total' => (clone $base)->count(),
             'pending' => (clone $base)->where('status', 'pending')->count(),
             'preparing' => (clone $base)->where('status', 'preparing')->count(),
+            'ready' => (clone $base)->where('status', 'ready')->count(),
             'completed' => (clone $base)->where('status', 'completed')->count(),
         ];
     }

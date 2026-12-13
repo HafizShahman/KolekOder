@@ -3,6 +3,7 @@
 namespace Tests\Feature\Domain;
 
 use App\Domain\Orders\OrderService;
+use App\Domain\Orders\OrderStatus;
 use App\Domain\Orders\ShopClosedException;
 use App\Events\NewOrderReceived;
 use App\Events\OrderStatusUpdated;
@@ -61,7 +62,7 @@ class OrderServiceTest extends TestCase
         $this->assertSame('27.00', $order->fresh()->total_amount);
         $this->assertSame(2, $order->total_cups);
         $this->assertSame('single', $order->type);
-        $this->assertSame('pending', $order->status);
+        $this->assertSame(OrderStatus::Pending, $order->status);
 
         $item = $order->items()->first();
         $this->assertSame('13.50', $item->unit_price);
@@ -149,7 +150,7 @@ class OrderServiceTest extends TestCase
 
         $this->service->changeStatus($order, 'preparing');
         $this->assertSame(1, $customer->fresh()->collect_points);
-        $this->assertSame('preparing', $order->status);
+        $this->assertSame(OrderStatus::Preparing, $order->status);
 
         Event::assertDispatched(OrderStatusUpdated::class);
     }
@@ -204,5 +205,46 @@ class OrderServiceTest extends TestCase
 
         $this->travel(49)->hours();
         $this->assertNull($this->service->claimGuestOrder($user, $order->id, 'tok'));
+    }
+
+    public function test_ready_sits_between_preparing_and_completed(): void
+    {
+        $customer = Customer::factory()->create(['shop_id' => $this->shop->id]);
+        $order = Order::factory()->create(['shop_id' => $this->shop->id, 'customer_id' => $customer->id, 'total_cups' => 2]);
+
+        $steps = [];
+        while ($next = $order->status->next()) {
+            $this->service->changeStatus($order, $next);
+            $steps[] = $order->status->value;
+            if ($next === OrderStatus::Ready) {
+                $this->assertSame(0, $customer->fresh()->collect_points, 'ready is not completed yet');
+            }
+        }
+
+        $this->assertSame(['preparing', 'ready', 'completed'], $steps);
+        $this->assertSame(2, $customer->fresh()->collect_points);
+        $this->assertNull(OrderStatus::Cancelled->next());
+    }
+
+    public function test_ready_orders_are_not_archived(): void
+    {
+        $ready = Order::factory()->create(['shop_id' => $this->shop->id, 'status' => 'ready']);
+
+        $this->assertSame(0, $this->service->archiveFinished($this->shop));
+        $this->assertFalse($ready->fresh()->is_archived);
+        $this->assertFalse(OrderStatus::Ready->isFinished());
+    }
+
+    public function test_status_endpoint_accepts_ready_and_rejects_unknown(): void
+    {
+        $order = Order::factory()->create(['shop_id' => $this->shop->id]);
+        $this->actingAs($this->shop->user, 'sanctum');
+
+        $this->patchJson("/api/shop/orders/{$order->id}/status", ['status' => 'ready'])
+            ->assertOk()
+            ->assertJsonPath('order.status', 'ready');
+        $this->patchJson("/api/v1/shop/orders/{$order->id}/status", ['status' => 'served'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('status');
     }
 }

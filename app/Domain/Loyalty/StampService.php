@@ -2,6 +2,7 @@
 
 namespace App\Domain\Loyalty;
 
+use App\Domain\Orders\OrderStatus;
 use App\Models\Customer;
 use App\Models\Order;
 
@@ -31,7 +32,7 @@ class StampService
      * Apply the stamp rule for an order moving between statuses: award on the
      * transition into "completed", reverse when leaving it.
      */
-    public function applyStatusTransition(Order $order, string $from, string $to): void
+    public function applyStatusTransition(Order $order, OrderStatus $from, OrderStatus $to): void
     {
         if (! $order->customer_id || $from === $to) {
             return;
@@ -42,9 +43,9 @@ class StampService
             return;
         }
 
-        if ($to === 'completed') {
+        if ($to === OrderStatus::Completed) {
             $this->award($customer, (int) $order->total_cups);
-        } elseif ($from === 'completed') {
+        } elseif ($from === OrderStatus::Completed) {
             $this->reverse($customer, (int) $order->total_cups);
         }
     }
@@ -60,7 +61,7 @@ class StampService
 
         foreach (Customer::all() as $customer) {
             $expected = (int) Order::where('customer_id', $customer->id)
-                ->where('status', 'completed')
+                ->where('status', OrderStatus::Completed)
                 ->sum('total_cups');
 
             if ($customer->collect_points !== $expected) {

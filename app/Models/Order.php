@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domain\Orders\OrderStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,7 +17,8 @@ class Order extends Model
     protected $casts = [
         'total_amount' => 'decimal:2',
         'is_archived' => 'boolean',
-        'business_date' => 'date:Y-m-d'
+        'business_date' => 'date:Y-m-d',
+        'status' => OrderStatus::class,
     ];
 
     protected static function booted(): void

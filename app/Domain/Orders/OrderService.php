@@ -37,7 +37,7 @@ class OrderService
                 'type' => count($data['items']) > 1 ? 'bulk' : 'single',
                 'total_amount' => $totalAmount,
                 'total_cups' => $totalCups,
-                'status' => 'pending',
+                'status' => OrderStatus::Pending,
                 'notes' => $data['notes'] ?? null,
             ]);
 
@@ -88,7 +88,7 @@ class OrderService
                 'customer_id' => $customerId,
                 'total_amount' => $totalAmount,
                 'total_cups' => $totalCups,
-                'status' => 'pending',
+                'status' => OrderStatus::Pending,
                 'tracking_token' => bin2hex(random_bytes(16)),
                 'notes' => "Public Order: {$name}".($phone ? " ({$phone})" : ''),
             ]);
@@ -109,8 +109,10 @@ class OrderService
      * The order row is locked for the transaction so two concurrent updates
      * cannot both see a non-completed status and award stamps twice.
      */
-    public function changeStatus(Order $order, string $status): Order
+    public function changeStatus(Order $order, OrderStatus|string $status): Order
     {
+        $status = $status instanceof OrderStatus ? $status : OrderStatus::from($status);
+
         DB::transaction(function () use ($order, $status) {
             $locked = Order::whereKey($order->getKey())->lockForUpdate()->first();
             $from = $locked->status;
@@ -137,7 +139,7 @@ class OrderService
     {
         return Order::where('shop_id', $shop->id)
             ->where('is_archived', false)
-            ->whereIn('status', ['completed', 'cancelled'])
+            ->whereIn('status', OrderStatus::finishedValues())
             ->update(['is_archived' => true]);
     }
 
@@ -169,7 +171,7 @@ class OrderService
             $order->update(['customer_id' => $customer->id]);
 
             $stamps = 0;
-            if ($order->status === 'completed') {
+            if ($order->status === OrderStatus::Completed) {
                 $stamps = (int) $order->total_cups;
                 $this->stamps->award($customer, $stamps);
             }

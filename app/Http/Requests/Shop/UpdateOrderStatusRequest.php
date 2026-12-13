@@ -2,9 +2,11 @@
 
 namespace App\Http\Requests\Shop;
 
+use App\Domain\Orders\OrderStatus;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class UpdateOrderStatusRequest extends FormRequest
 {
@@ -16,7 +18,7 @@ class UpdateOrderStatusRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'status' => 'required|in:pending,preparing,completed,cancelled',
+            'status' => ['required', Rule::enum(OrderStatus::class)],
         ];
     }
 }

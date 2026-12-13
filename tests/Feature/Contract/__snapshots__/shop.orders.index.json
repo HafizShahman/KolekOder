@@ -87,6 +87,7 @@
             "completed": "int",
             "pending": "int",
             "preparing": "int",
+            "ready": "int",
             "total": "int"
         }
     }
