@@ -28,4 +28,13 @@ class RedemptionPolicy
             ? Response::allow()
             : Response::deny('Invalid or expired redemption code.');
     }
+
+    /** The customer can withdraw their own code while it is still pending. */
+    public function cancel(User $user, Redemption $redemption): Response
+    {
+        $owns = $user->role === 'customer'
+            && Customer::whereKey($redemption->customer_id)->where('user_id', $user->id)->exists();
+
+        return $owns ? Response::allow() : Response::deny('Unauthorized Access');
+    }
 }

@@ -27,5 +27,6 @@ Route::middleware(['auth:sanctum', 'role:customer'])->prefix('customer')->group(
     Route::get('redemptions', [RedemptionController::class, 'apiIndex']);
     Route::get('redemptions/active', [RedemptionController::class, 'apiActive']);
     Route::post('redemptions', [RedemptionController::class, 'apiCreate']);
+    Route::delete('redemptions/{redemption}', [RedemptionController::class, 'apiCancel']);
     Route::post('claim-order', [GuestClaimController::class, 'apiClaim']);
 });

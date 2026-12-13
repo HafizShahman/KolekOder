@@ -90,6 +90,16 @@ class RedemptionService
         return $redemption;
     }
 
+    /** Withdraw a pending code (no stamps were spent yet). Used codes stay used. */
+    public function cancel(Redemption $redemption): Redemption
+    {
+        if ($redemption->status === 'pending') {
+            $redemption->update(['status' => 'expired']);
+        }
+
+        return $redemption->refresh();
+    }
+
     /** The user's codes that are still waiting to be used, one per shop at most ("View code"). */
     public function activeForUser(User $user): Collection
     {

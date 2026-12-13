@@ -174,4 +174,22 @@ class RedemptionServiceTest extends TestCase
             ->assertOk()
             ->assertJsonPath('redemptions.0.redemption_code', $live->redemption_code);
     }
+
+    public function test_customer_can_cancel_only_their_own_pending_code(): void
+    {
+        $redemption = $this->service->issue($this->user, $this->shop);
+        $stranger = User::factory()->create(['role' => 'customer']);
+
+        $this->actingAs($stranger, 'sanctum')
+            ->deleteJson("/api/v1/customer/redemptions/{$redemption->id}")
+            ->assertForbidden();
+
+        $this->actingAs($this->user, 'sanctum')
+            ->deleteJson("/api/v1/customer/redemptions/{$redemption->id}")
+            ->assertOk()
+            ->assertJsonPath('redemption.status', 'expired');
+
+        $this->assertSame(12, $this->customer->fresh()->collect_points);
+        $this->assertNull($this->service->findUsable($this->shop, $redemption->redemption_code));
+    }
 }

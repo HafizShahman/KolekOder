@@ -7,6 +7,7 @@ use App\Domain\Loyalty\RedemptionService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Customer\StoreRedemptionRequest;
 use App\Http\Resources\RedemptionResource;
+use App\Models\Redemption;
 use App\Models\Shop;
 use Illuminate\Http\Request;
 
@@ -30,6 +31,15 @@ class RedemptionController extends Controller
         return response()->json([
             'redemptions' => RedemptionResource::collection($this->redemptions->activeForUser($request->user())),
         ]);
+    }
+
+    /** Cancel a code the customer no longer wants to use. */
+    public function apiCancel(Redemption $redemption)
+    {
+        $this->authorize('cancel', $redemption);
+        $redemption = $this->redemptions->cancel($redemption);
+
+        return response()->json(['message' => 'Code cancelled.', 'redemption' => new RedemptionResource($redemption)]);
     }
 
     /**
