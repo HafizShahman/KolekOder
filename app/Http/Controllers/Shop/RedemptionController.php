@@ -2,101 +2,74 @@
 
 namespace App\Http\Controllers\Shop;
 
+use App\Domain\Loyalty\RedemptionService;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Shop\RedemptionCodeRequest;
+use App\Http\Resources\CustomerResource;
+use App\Http\Resources\RedemptionResource;
 use App\Models\Redemption;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class RedemptionController extends Controller
 {
+    public function __construct(private RedemptionService $redemptions)
+    {
+    }
+
     /**
      * Verify a redemption code entered by the shop.
      * Returns customer info and reward details without consuming the code.
      */
-    public function apiVerify(Request $request)
+    public function apiVerify(RedemptionCodeRequest $request)
     {
-        $shop = auth()->user()->shop;
+        $shop = $request->user()->shop;
+        $redemption = $this->redemptions->findUsable($shop, $request->validated('code'));
 
-        $request->validate([
-            'code' => 'required|string|max:8',
-        ]);
-
-        $redemption = Redemption::with('customer')
-            ->where('shop_id', $shop->id)
-            ->where('redemption_code', strtoupper(trim($request->code)))
-            ->where('status', 'pending')
-            ->where('expires_at', '>', now())
-            ->first();
-
-        if (!$redemption) {
+        if (! $redemption) {
             return response()->json(['message' => 'Invalid or expired redemption code.'], 404);
         }
 
-        $secondsLeft = max(0, now()->diffInSeconds($redemption->expires_at, false));
-
         return response()->json([
-            'valid'       => true,
-            'redemption'  => $redemption,
-            'customer'    => $redemption->customer,
-            'reward'      => $shop->redemption_reward,
+            'valid' => true,
+            'redemption' => new RedemptionResource($redemption),
+            'customer' => new CustomerResource($redemption->customer),
+            'reward' => $shop->redemption_reward,
             'points_used' => $redemption->points_used,
-            'expires_in'  => $secondsLeft,
+            'expires_in' => max(0, now()->diffInSeconds($redemption->expires_at, false)),
         ]);
     }
 
     /**
      * Apply (consume) a redemption code and deduct points from the customer.
      */
-    public function apiApply(Request $request)
+    public function apiApply(RedemptionCodeRequest $request)
     {
-        $shop = auth()->user()->shop;
+        $redemption = $this->redemptions->findUsable($request->user()->shop, $request->validated('code'));
 
-        $request->validate([
-            'code'     => 'required|string|max:8',
-            'order_id' => 'nullable|integer|exists:orders,id',
-        ]);
-
-        $redemption = Redemption::with('customer')
-            ->where('shop_id', $shop->id)
-            ->where('redemption_code', strtoupper(trim($request->code)))
-            ->where('status', 'pending')
-            ->where('expires_at', '>', now())
-            ->first();
-
-        if (!$redemption) {
+        if (! $redemption) {
             return response()->json(['message' => 'Invalid or expired redemption code.'], 404);
         }
 
-        DB::transaction(function () use ($redemption, $request) {
-            $redemption->update([
-                'status'   => 'used',
-                'order_id' => $request->order_id ?? null,
-            ]);
-
-            // Deduct points from the customer
-            $newPoints = max(0, $redemption->customer->collect_points - $redemption->points_used);
-            $redemption->customer->update(['collect_points' => $newPoints]);
-        });
+        $this->authorize('apply', $redemption);
+        $redemption = $this->redemptions->apply($redemption, $request->validated('order_id'));
 
         return response()->json([
-            'message'          => 'Redemption applied successfully!',
-            'redemption'       => $redemption->fresh(['customer']),
-            'remaining_points' => $redemption->customer->fresh()->collect_points,
+            'message' => 'Redemption applied successfully!',
+            'redemption' => new RedemptionResource($redemption),
+            'remaining_points' => $redemption->customer->collect_points,
         ]);
     }
 
     /**
      * List recent redemptions for this shop (for shop owner's reference).
      */
-    public function apiIndex()
+    public function apiIndex(Request $request)
     {
-        $shop = auth()->user()->shop;
-
         $redemptions = Redemption::with(['customer', 'order'])
-            ->where('shop_id', $shop->id)
+            ->where('shop_id', $request->user()->shop->id)
             ->latest()
             ->paginate(20);
 
-        return response()->json(['redemptions' => $redemptions]);
+        return response()->json(['redemptions' => $redemptions->through(fn ($r) => new RedemptionResource($r))]);
     }
 }
