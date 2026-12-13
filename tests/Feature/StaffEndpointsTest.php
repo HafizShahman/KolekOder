@@ -75,6 +75,16 @@ class StaffEndpointsTest extends TestCase
 
         Sanctum::actingAs($this->shop->user);
         $this->patchJson("/api/v1/shop/orders/{$order->id}/status", ['status' => 'cancelled'])->assertOk();
+
+        // A paid counter order counts too, and cancelling marks it refunded.
+        $product = Product::factory()->for($this->shop)->create(['price' => 4]);
+        $paid = $this->postJson('/api/v1/shop/orders', ['items' => [['product_id' => $product->id, 'quantity' => 1]], 'payment_method' => 'cash'])
+            ->assertCreated()->assertJsonPath('order.payment_status', 'paid')->assertJsonPath('order.payment_method', 'cash')->json('order.id');
+
+        Sanctum::actingAs($cashier->user);
+        $this->patchJson("/api/v1/shop/orders/{$paid}/status", ['status' => 'cancelled'])->assertForbidden();
+        Sanctum::actingAs($this->shop->user);
+        $this->patchJson("/api/v1/shop/orders/{$paid}/status", ['status' => 'cancelled'])->assertOk()->assertJsonPath('order.payment_status', 'refunded');
     }
 
     public function test_deactivated_staff_lose_access_and_cannot_sign_in(): void

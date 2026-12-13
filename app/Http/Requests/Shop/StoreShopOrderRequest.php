@@ -23,6 +23,7 @@ class StoreShopOrderRequest extends FormRequest
             'fulfilment' => 'nullable|in:dine_in,takeaway',
             'table_id' => ['nullable', 'integer', Rule::exists('shop_tables', 'id')->where('shop_id', $shopId)],
             'pickup_at' => 'nullable|date',
+            'payment_method' => 'nullable|in:cash,card,duitnow_qr',
         ];
     }
 }

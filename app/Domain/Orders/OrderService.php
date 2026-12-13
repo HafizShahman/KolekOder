@@ -51,6 +51,10 @@ class OrderService
                 'customer_id' => $data['customer_id'] ?? null,
                 'handled_by' => $actor?->id,
                 ...$fulfilment,
+                // Charged at the counter: paid now.
+                ...(! empty($data['payment_method'])
+                    ? ['payment_status' => 'paid', 'payment_method' => $data['payment_method'], 'paid_at' => now()]
+                    : []),
                 'type' => count($data['items']) > 1 ? 'bulk' : 'single',
                 'total_amount' => $totalAmount,
                 'total_cups' => $totalCups,
@@ -155,6 +159,10 @@ class OrderService
             }
             if ($actor && $locked->handled_by === null) {
                 $attributes['handled_by'] = $actor->id;
+            }
+            // Cancelling a paid order means the money goes back.
+            if ($status === OrderStatus::Cancelled && $locked->payment_status === 'paid') {
+                $attributes['payment_status'] = 'refunded';
             }
             $locked->update($attributes);
             $this->stamps->applyStatusTransition($locked, $from, $status);

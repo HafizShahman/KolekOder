@@ -13,10 +13,11 @@ class Order extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['customer_id', 'handled_by', 'table_id', 'fulfilment', 'pickup_at', 'shop_id', 'order_number', 'type', 'total_amount', 'total_cups', 'status', 'notes', 'is_archived', 'business_date', 'tracking_token', 'preparing_at', 'ready_at', 'completed_at', 'cancelled_at'];
+    protected $fillable = ['customer_id', 'handled_by', 'table_id', 'fulfilment', 'pickup_at', 'payment_status', 'payment_method', 'paid_at', 'shop_id', 'order_number', 'type', 'total_amount', 'total_cups', 'status', 'notes', 'is_archived', 'business_date', 'tracking_token', 'preparing_at', 'ready_at', 'completed_at', 'cancelled_at'];
 
     protected $casts = [
         'pickup_at' => 'datetime',
+        'paid_at' => 'datetime',
         'total_amount' => 'decimal:2',
         'is_archived' => 'boolean',
         'business_date' => 'date:Y-m-d',

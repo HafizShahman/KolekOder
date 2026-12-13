@@ -74,11 +74,11 @@ class OrderController extends Controller
 
     public function apiUpdateStatus(UpdateOrderStatusRequest $request, Order $order)
     {
-        // Cancelling an order that was already completed (paid for) needs cancel_orders.
+        // Cancelling an order that was paid for or completed needs cancel_orders.
         if ($request->validated('status') === OrderStatus::Cancelled->value
-            && $order->status === OrderStatus::Completed
+            && ($order->status === OrderStatus::Completed || $order->payment_status === 'paid')
             && ! $request->user()->canInShop(ShopPermission::CancelOrders)) {
-            abort(403, 'Your role cannot cancel a completed order.');
+            abort(403, 'Your role cannot cancel a paid or completed order.');
         }
 
         $order = $this->orders->changeStatus($order, $request->validated('status'), $request->user());
