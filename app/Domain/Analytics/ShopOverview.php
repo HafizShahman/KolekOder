@@ -41,6 +41,7 @@ class ShopOverview
                 'average_order' => ['value' => $now['aov'], 'previous' => $before['aov']],
                 'repeat_customers' => ['share' => $this->repeatShare($shop, $from, $to), 'members_active' => $this->activeMembers($shop, $today)],
             ],
+            'live' => $this->live($shop),
             'recent_orders' => $this->recent($shop),
             'week' => $this->week($shop, $today),
             'attention' => $this->attention($shop),
@@ -60,6 +61,15 @@ class ShopOverview
         $revenue = round((float) $row->revenue, 2);
 
         return ['orders' => $orders, 'revenue' => $revenue, 'aov' => $orders ? round($revenue / $orders, 2) : 0.0];
+    }
+
+    /** Orders in the shop right now, by status (tablet and phone "Live orders"). */
+    private function live(Shop $shop): array
+    {
+        $counts = Order::where('shop_id', $shop->id)->whereIn('status', ['pending', 'preparing', 'ready'])
+            ->where('payment_status', '!=', 'awaiting')->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
+
+        return ['pending' => (int) ($counts['pending'] ?? 0), 'preparing' => (int) ($counts['preparing'] ?? 0), 'ready' => (int) ($counts['ready'] ?? 0)];
     }
 
     private function inProgress(Shop $shop): int

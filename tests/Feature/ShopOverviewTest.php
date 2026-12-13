@@ -61,6 +61,7 @@ class ShopOverviewTest extends TestCase
             ->assertJsonPath('kpis.revenue.previous', 20)
             ->assertJsonPath('kpis.orders.value', 2)
             ->assertJsonPath('kpis.orders.in_progress', 1)
+            ->assertJsonPath('live', ['pending' => 0, 'preparing' => 1, 'ready' => 0])
             ->assertJsonPath('kpis.average_order.value', 20)
             ->assertJsonPath('kpis.repeat_customers.share', 50)
             ->assertJsonPath('kpis.repeat_customers.members_active', 2)
