@@ -4,6 +4,7 @@ use App\Http\Controllers\Shop\BillingController;
 use App\Http\Controllers\Shop\CatalogController;
 use App\Http\Controllers\Shop\CustomerController;
 use App\Http\Controllers\Shop\DashboardController;
+use App\Http\Controllers\Shop\InsightsController;
 use App\Http\Controllers\Shop\LoyaltyController;
 use App\Http\Controllers\Shop\OrderController;
 use App\Http\Controllers\Shop\OrderingController;
@@ -40,6 +41,8 @@ Route::middleware(['auth:sanctum', 'role:shop', 'shop.can', 'subscribed'])->pref
         Route::get('/customers', [CustomerController::class, 'apiIndex']);
         Route::post('/customers', [CustomerController::class, 'apiStore']);
         Route::get('/customers/export', [CustomerController::class, 'export'])->middleware('shop.can:view_insights');
+        Route::get('/insights', [InsightsController::class, 'show'])->middleware('shop.can:view_insights');
+        Route::get('/insights/export', [InsightsController::class, 'export'])->middleware('shop.can:view_insights');
         Route::get('/customers/{customer}', [CustomerController::class, 'show']);
         Route::put('/customers/{customer}', [CustomerController::class, 'update']);
         Route::post('/customers/{customer}/adjust', [CustomerController::class, 'adjust'])->middleware('shop.can:adjust_stamps');
