@@ -90,7 +90,7 @@ class PublicShopController extends Controller
             'token' => 'required|string',
         ]);
 
-        $order = Order::with(['shop', 'items.product'])
+        $order = Order::with(['shop', 'items.product', 'table'])
             ->where('id', $orderId)
             ->where('tracking_token', $request->token)
             ->firstOrFail();

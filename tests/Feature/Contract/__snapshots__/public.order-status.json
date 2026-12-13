@@ -83,6 +83,7 @@
             },
             "shop_id": "int",
             "status": "string",
+            "table": "null",
             "table_id": "null",
             "total_amount": "string",
             "total_cups": "int",
