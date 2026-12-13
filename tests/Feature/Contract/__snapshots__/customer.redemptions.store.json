@@ -1,0 +1,41 @@
+{
+    "status": 200,
+    "shape": {
+        "code": "string",
+        "expires_at": "string",
+        "message": "string",
+        "redemption": {
+            "created_at": "string",
+            "customer_id": "int",
+            "expires_at": "string",
+            "id": "int",
+            "points_used": "int",
+            "redemption_code": "string",
+            "shop": {
+                "color_setting": {
+                    "primary": "string",
+                    "secondary": "null",
+                    "theme": "string"
+                },
+                "created_at": "string",
+                "day_start_time": "string",
+                "id": "int",
+                "initial": "string",
+                "is_active": "bool",
+                "notification_sound": "null",
+                "operation_hours": "null",
+                "redemption_reward": "string",
+                "redemption_threshold": "int",
+                "shop_address": "string",
+                "shop_logo": "null",
+                "shop_name": "string",
+                "updated_at": "string",
+                "user_id": "int"
+            },
+            "shop_id": "int",
+            "status": "string",
+            "updated_at": "string"
+        },
+        "reward": "string"
+    }
+}

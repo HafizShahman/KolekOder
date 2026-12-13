@@ -1,0 +1,17 @@
+{
+    "status": 200,
+    "shape": {
+        "message": "string",
+        "product": {
+            "created_at": "string",
+            "id": "int",
+            "image": "null",
+            "is_available": "bool",
+            "name": "string",
+            "price": "string",
+            "shop_id": "int",
+            "sort_order": "int",
+            "updated_at": "string"
+        }
+    }
+}

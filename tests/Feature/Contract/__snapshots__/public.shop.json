@@ -1,0 +1,22 @@
+{
+    "status": 200,
+    "shape": {
+        "shop": {
+            "color_setting": {
+                "primary": "string",
+                "secondary": "null",
+                "theme": "string"
+            },
+            "day_start_time": "string",
+            "id": "int",
+            "initial": "string",
+            "is_active": "bool",
+            "operation_hours": "null",
+            "redemption_reward": "string",
+            "redemption_threshold": "int",
+            "shop_address": "string",
+            "shop_logo": "null",
+            "shop_name": "string"
+        }
+    }
+}

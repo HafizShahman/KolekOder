@@ -1,0 +1,34 @@
+{
+    "status": 200,
+    "shape": {
+        "history": {
+            "current_page": "int",
+            "data": [
+                {
+                    "business_date": "string",
+                    "total_amount": "string",
+                    "total_cups": "int",
+                    "total_orders": "int"
+                }
+            ],
+            "first_page_url": "string",
+            "from": "int",
+            "last_page": "int",
+            "last_page_url": "string",
+            "links": [
+                {
+                    "active": "bool",
+                    "label": "string",
+                    "page": "null",
+                    "url": "null"
+                }
+            ],
+            "next_page_url": "null",
+            "path": "string",
+            "per_page": "int",
+            "prev_page_url": "null",
+            "to": "int",
+            "total": "int"
+        }
+    }
+}

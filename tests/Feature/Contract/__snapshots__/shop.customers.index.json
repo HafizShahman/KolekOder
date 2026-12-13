@@ -1,0 +1,44 @@
+{
+    "status": 200,
+    "shape": {
+        "customers": {
+            "current_page": "int",
+            "data": [
+                {
+                    "collect_points": "int",
+                    "created_at": "string",
+                    "id": "int",
+                    "name": "string",
+                    "notes": "null",
+                    "orders_count": "int",
+                    "phone": "string",
+                    "shop_id": "int",
+                    "total_spent": "int",
+                    "updated_at": "string",
+                    "user_id": "int"
+                }
+            ],
+            "first_page_url": "string",
+            "from": "int",
+            "last_page": "int",
+            "last_page_url": "string",
+            "links": [
+                {
+                    "active": "bool",
+                    "label": "string",
+                    "page": "null",
+                    "url": "null"
+                }
+            ],
+            "next_page_url": "null",
+            "path": "string",
+            "per_page": "int",
+            "prev_page_url": "null",
+            "to": "int",
+            "total": "int"
+        },
+        "favorites": {
+            "1": "string"
+        }
+    }
+}

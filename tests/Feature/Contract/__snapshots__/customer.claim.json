@@ -1,0 +1,34 @@
+{
+    "status": 200,
+    "shape": {
+        "customer": {
+            "collect_points": "int",
+            "created_at": "string",
+            "id": "int",
+            "name": "string",
+            "notes": "null",
+            "phone": "string",
+            "shop_id": "int",
+            "updated_at": "string",
+            "user_id": "int"
+        },
+        "message": "string",
+        "order": {
+            "business_date": "string",
+            "created_at": "string",
+            "customer_id": "int",
+            "id": "int",
+            "is_archived": "bool",
+            "notes": "null",
+            "order_number": "string",
+            "shop_id": "int",
+            "status": "string",
+            "total_amount": "string",
+            "total_cups": "int",
+            "tracking_token": "string",
+            "type": "string",
+            "updated_at": "string"
+        },
+        "points_awarded": "int"
+    }
+}

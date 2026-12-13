@@ -1,0 +1,61 @@
+{
+    "status": 200,
+    "shape": {
+        "tenants": {
+            "current_page": "int",
+            "data": [
+                {
+                    "color_setting": {
+                        "primary": "string",
+                        "secondary": "null",
+                        "theme": "string"
+                    },
+                    "created_at": "string",
+                    "customers_count": "int",
+                    "day_start_time": "string",
+                    "id": "int",
+                    "initial": "string",
+                    "is_active": "bool",
+                    "notification_sound": "null",
+                    "operation_hours": "null",
+                    "orders_count": "int",
+                    "products_count": "int",
+                    "redemption_reward": "string",
+                    "redemption_threshold": "int",
+                    "shop_address": "string",
+                    "shop_logo": "null",
+                    "shop_name": "string",
+                    "updated_at": "string",
+                    "user": {
+                        "created_at": "string",
+                        "email": "string",
+                        "email_verified_at": "string",
+                        "id": "int",
+                        "name": "string",
+                        "role": "string",
+                        "updated_at": "string"
+                    },
+                    "user_id": "int"
+                }
+            ],
+            "first_page_url": "string",
+            "from": "int",
+            "last_page": "int",
+            "last_page_url": "string",
+            "links": [
+                {
+                    "active": "bool",
+                    "label": "string",
+                    "page": "null",
+                    "url": "null"
+                }
+            ],
+            "next_page_url": "null",
+            "path": "string",
+            "per_page": "int",
+            "prev_page_url": "null",
+            "to": "int",
+            "total": "int"
+        }
+    }
+}

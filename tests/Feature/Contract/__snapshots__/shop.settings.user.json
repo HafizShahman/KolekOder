@@ -1,0 +1,40 @@
+{
+    "status": 200,
+    "shape": {
+        "user": {
+            "created_at": "string",
+            "email": "string",
+            "email_verified_at": "string",
+            "id": "int",
+            "name": "string",
+            "role": "string",
+            "shop": {
+                "color_setting": {
+                    "primary": "string",
+                    "secondary": "null",
+                    "theme": "string"
+                },
+                "created_at": "string",
+                "day_start_time": "string",
+                "id": "int",
+                "initial": "string",
+                "is_active": "bool",
+                "operation_hours": [
+                    {
+                        "day": "int",
+                        "end_time": "string",
+                        "is_closed": "bool",
+                        "start_time": "string"
+                    }
+                ],
+                "redemption_reward": "string",
+                "redemption_threshold": "int",
+                "shop_address": "string",
+                "shop_name": "string",
+                "updated_at": "string",
+                "user_id": "int"
+            },
+            "updated_at": "string"
+        }
+    }
+}

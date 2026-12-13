@@ -1,0 +1,15 @@
+{
+    "status": 200,
+    "shape": {
+        "message": "string",
+        "user": {
+            "created_at": "string",
+            "email": "string",
+            "email_verified_at": "string",
+            "id": "int",
+            "name": "string",
+            "role": "string",
+            "updated_at": "string"
+        }
+    }
+}

@@ -1,0 +1,30 @@
+{
+    "status": 200,
+    "shape": {
+        "favorites": [
+            {
+                "created_at": "string",
+                "customer_id": "int",
+                "id": "int",
+                "name": "string",
+                "order_data": [
+                    {
+                        "addons": [
+                            {
+                                "id": "int",
+                                "name": "string",
+                                "price": "string"
+                            }
+                        ],
+                        "product_id": "int",
+                        "product_name": "string",
+                        "quantity": "int",
+                        "unit_price": "string",
+                        "variant": "string"
+                    }
+                ],
+                "updated_at": "string"
+            }
+        ]
+    }
+}

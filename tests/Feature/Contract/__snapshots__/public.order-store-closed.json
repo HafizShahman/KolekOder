@@ -1,0 +1,6 @@
+{
+    "status": 422,
+    "shape": {
+        "message": "string"
+    }
+}

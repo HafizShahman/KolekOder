@@ -1,0 +1,52 @@
+{
+    "status": 200,
+    "shape": {
+        "redemptions": {
+            "current_page": "int",
+            "data": [
+                {
+                    "created_at": "string",
+                    "customer": {
+                        "collect_points": "int",
+                        "created_at": "string",
+                        "id": "int",
+                        "name": "string",
+                        "notes": "null",
+                        "phone": "string",
+                        "shop_id": "int",
+                        "updated_at": "string",
+                        "user_id": "int"
+                    },
+                    "customer_id": "int",
+                    "expires_at": "string",
+                    "id": "int",
+                    "order": "null",
+                    "order_id": "null",
+                    "points_used": "int",
+                    "redemption_code": "string",
+                    "shop_id": "int",
+                    "status": "string",
+                    "updated_at": "string"
+                }
+            ],
+            "first_page_url": "string",
+            "from": "int",
+            "last_page": "int",
+            "last_page_url": "string",
+            "links": [
+                {
+                    "active": "bool",
+                    "label": "string",
+                    "page": "null",
+                    "url": "null"
+                }
+            ],
+            "next_page_url": "null",
+            "path": "string",
+            "per_page": "int",
+            "prev_page_url": "null",
+            "to": "int",
+            "total": "int"
+        }
+    }
+}

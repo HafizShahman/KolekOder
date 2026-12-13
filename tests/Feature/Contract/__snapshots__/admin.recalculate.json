@@ -1,0 +1,7 @@
+{
+    "status": 200,
+    "shape": {
+        "affected_customers": "int",
+        "message": "string"
+    }
+}

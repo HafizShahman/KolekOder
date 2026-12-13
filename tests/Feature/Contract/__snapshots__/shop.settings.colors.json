@@ -1,0 +1,34 @@
+{
+    "status": 200,
+    "shape": {
+        "message": "string",
+        "shop": {
+            "color_setting": {
+                "primary": "string",
+                "secondary": "null",
+                "theme": "string"
+            },
+            "created_at": "string",
+            "day_start_time": "string",
+            "id": "int",
+            "initial": "string",
+            "is_active": "bool",
+            "notification_sound": "null",
+            "operation_hours": [
+                {
+                    "day": "int",
+                    "end_time": "string",
+                    "is_closed": "bool",
+                    "start_time": "string"
+                }
+            ],
+            "redemption_reward": "string",
+            "redemption_threshold": "int",
+            "shop_address": "string",
+            "shop_logo": "null",
+            "shop_name": "string",
+            "updated_at": "string",
+            "user_id": "int"
+        }
+    }
+}

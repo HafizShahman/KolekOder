@@ -1,0 +1,7 @@
+{
+    "status": 200,
+    "shape": {
+        "is_active": "bool",
+        "message": "string"
+    }
+}

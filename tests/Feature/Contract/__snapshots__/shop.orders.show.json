@@ -1,0 +1,64 @@
+{
+    "status": 200,
+    "shape": {
+        "order": {
+            "business_date": "string",
+            "created_at": "string",
+            "customer": {
+                "collect_points": "int",
+                "created_at": "string",
+                "id": "int",
+                "name": "string",
+                "notes": "null",
+                "phone": "string",
+                "shop_id": "int",
+                "updated_at": "string",
+                "user_id": "int"
+            },
+            "customer_id": "int",
+            "id": "int",
+            "is_archived": "bool",
+            "items": [
+                {
+                    "addons": [
+                        {
+                            "id": "int",
+                            "name": "string",
+                            "price": "string"
+                        }
+                    ],
+                    "created_at": "string",
+                    "id": "int",
+                    "note": "string",
+                    "order_id": "int",
+                    "product": {
+                        "created_at": "string",
+                        "id": "int",
+                        "image": "null",
+                        "is_available": "bool",
+                        "name": "string",
+                        "price": "string",
+                        "shop_id": "int",
+                        "sort_order": "int",
+                        "updated_at": "string"
+                    },
+                    "product_id": "int",
+                    "quantity": "int",
+                    "subtotal": "string",
+                    "unit_price": "string",
+                    "updated_at": "string",
+                    "variant": "string"
+                }
+            ],
+            "notes": "null",
+            "order_number": "string",
+            "shop_id": "int",
+            "status": "string",
+            "total_amount": "string",
+            "total_cups": "int",
+            "tracking_token": "string",
+            "type": "string",
+            "updated_at": "string"
+        }
+    }
+}
