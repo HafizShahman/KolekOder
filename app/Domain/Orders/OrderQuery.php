@@ -39,8 +39,10 @@ class OrderQuery
 
         if (! empty($filters['search'])) {
             $s = $filters['search'];
+            // Order number, customer name or phone, or the name/phone on a QR order's note.
             $query->where(fn ($q) => $q->where('order_number', 'like', "%{$s}%")
-                ->orWhereHas('customer', fn ($cq) => $cq->where('name', 'like', "%{$s}%")));
+                ->orWhere('notes', 'like', "%{$s}%")
+                ->orWhereHas('customer', fn ($cq) => $cq->where('name', 'like', "%{$s}%")->orWhere('phone', 'like', "%{$s}%")));
         }
 
         return $query->paginate($perPage);
