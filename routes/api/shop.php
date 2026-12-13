@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth:sanctum', 'role:shop', 'shop.can', 'subscribed'])->prefix('shop')->group(function () {
     Route::get('/billing/status', [BillingController::class, 'status']);
     Route::get('/dashboard', [DashboardController::class, 'apiIndex']);
+    Route::get('/overview', [DashboardController::class, 'overview']);
     Route::get('/settings', [SettingController::class, 'apiIndex']);
     Route::get('/settings/user', [SettingController::class, 'apiUserSettings']);
     Route::put('/settings/user', [SettingController::class, 'apiUpdateUser']);
