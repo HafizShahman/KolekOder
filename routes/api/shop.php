@@ -6,6 +6,7 @@ use App\Http\Controllers\Shop\CustomerController;
 use App\Http\Controllers\Shop\DashboardController;
 use App\Http\Controllers\Shop\InsightsController;
 use App\Http\Controllers\Shop\LoyaltyController;
+use App\Http\Controllers\Shop\OnboardingController;
 use App\Http\Controllers\Shop\OrderController;
 use App\Http\Controllers\Shop\OrderingController;
 use App\Http\Controllers\Shop\PaymentSettingsController;
@@ -86,6 +87,7 @@ Route::middleware(['auth:sanctum', 'role:shop', 'shop.can', 'subscribed'])->pref
     });
 
     Route::middleware('shop.can:manage_shop')->group(function () {
+        Route::post('/onboarding/finish', [OnboardingController::class, 'finish']);
         Route::post('/settings', [SettingController::class, 'apiUpdateShop']); // POST: multipart logo/sound upload
         Route::put('/settings/colors', [SettingController::class, 'apiUpdateColor']);
 
