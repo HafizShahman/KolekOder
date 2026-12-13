@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Domain\Accounts\RegistrationService;
 use App\Domain\Analytics\PlatformReport;
+use App\Domain\Audit\Audit;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreTenantRequest;
 use App\Http\Resources\ShopResource;
@@ -29,6 +30,7 @@ class TenantController extends Controller
     public function apiToggleStatus(Shop $shop)
     {
         $shop->update(['is_active' => ! $shop->is_active]);
+        app(Audit::class)->record('updated shop', $shop->is_active ? 'Shop turned back on' : 'Shop turned off', $shop);
 
         return response()->json([
             'message' => "Tenant '{$shop->shop_name}' ".($shop->is_active ? 'activated' : 'deactivated').'.',

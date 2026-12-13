@@ -2,6 +2,7 @@
 
 namespace App\Domain\Billing;
 
+use App\Domain\Audit\Audit;
 use App\Domain\Staff\StaffService;
 use App\Models\Invoice;
 use App\Models\Plan;
@@ -93,6 +94,7 @@ class SubscriptionService
     public function changePlan(Shop $shop, Plan $plan, bool $startTrial = true): Shop
     {
         $this->assertFits($shop, $plan);
+        $old = $shop->plan?->name ?? 'No plan';
 
         DB::transaction(function () use ($shop, $plan, $startTrial) {
             $first = ! $shop->plan_id && ! $shop->subscriptions()->exists();
@@ -105,6 +107,10 @@ class SubscriptionService
             // Open invoices were priced on the old plan.
             $shop->invoices()->where('status', Invoice::OPEN)->update(['status' => Invoice::VOID]);
         });
+
+        if ($old !== $plan->name) {
+            app(Audit::class)->record('updated plan', "{$old} → {$plan->name}".($shop->trial_ends_at?->isFuture() ? ' · trial until '.$shop->trial_ends_at->format('j M') : ''), $shop, $plan);
+        }
 
         return $shop->fresh('plan');
     }
@@ -218,6 +224,7 @@ class SubscriptionService
                 'notes' => $note ?? "Invoice {$locked->number}",
             ]);
             $locked->update(['status' => Invoice::PAID, 'paid_at' => now(), 'subscription_id' => $sub->id, 'period_start' => $start, 'period_end' => $end]);
+            app(Audit::class)->record('paid invoice', "{$locked->number} · RM ".number_format((float) $locked->amount, 2).' · paid through '.$end->format('j M Y').($note ? " · {$note}" : ''), $locked->shop_id, $locked);
 
             return $sub;
         });

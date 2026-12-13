@@ -2,6 +2,7 @@
 
 namespace App\Domain\Loyalty;
 
+use App\Domain\Audit\Audit;
 use App\Domain\Orders\OrderStatus;
 use App\Models\Customer;
 use App\Models\Order;
@@ -135,6 +136,7 @@ class CustomerDirectory
                 'amount' => $amount, 'reason' => $reason,
             ]);
             $locked->increment('collect_points', $amount);
+            app(Audit::class)->record('adjusted stamps', sprintf('%s: %+d stamps · %s', $locked->name, $amount, $reason), $locked->shop_id, $locked, actor: $actor);
 
             return $locked->fresh();
         });

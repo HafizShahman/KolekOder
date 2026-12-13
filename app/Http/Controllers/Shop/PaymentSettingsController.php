@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Shop;
 
+use App\Domain\Audit\Audit;
 use App\Domain\Payments\GatewayCredentials;
 use App\Domain\Payments\PaymentGateway;
 use App\Http\Controllers\Controller;
@@ -67,9 +68,23 @@ class PaymentSettingsController extends Controller
         if (! $counter && ! ($account?->fresh()?->is_active)) {
             throw ValidationException::withMessages(['pay_at_counter' => 'Keep pay at the counter on until online payment is connected.']);
         }
+        $before = $this->state($shop);
         $shop->update(['pay_at_counter' => $counter]);
+        $after = $this->state($shop->fresh());
 
-        return response()->json(['message' => 'Payment settings saved.'] + $this->state($shop->fresh()));
+        $changes = [];
+        if ($account?->wasChanged('verified_at') || $account?->wasRecentlyCreated) {
+            $changes[] = 'Billplz details saved (collection '.$account->collection_id.($account->sandbox ? ', sandbox' : '').')';
+        }
+        if ($before['online']['enabled'] !== $after['online']['enabled']) {
+            $changes[] = 'online payment '.($after['online']['enabled'] ? 'on' : 'off');
+        }
+        if ($before['pay_at_counter'] !== $after['pay_at_counter']) {
+            $changes[] = 'pay at counter '.($after['pay_at_counter'] ? 'on' : 'off');
+        }
+        $changes && app(Audit::class)->record('updated payments', ucfirst(implode(', ', $changes)), $shop);
+
+        return response()->json(['message' => 'Payment settings saved.'] + $after);
     }
 
     private function state($shop): array

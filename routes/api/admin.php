@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AuditController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\PlanController;
 use App\Http\Controllers\Admin\SubscriptionController;
@@ -26,6 +27,10 @@ Route::middleware(['auth:sanctum', 'role:system_owner'])->prefix('admin')->group
     Route::put('/plans/reorder', [PlanController::class, 'reorder']);
     Route::put('/plans/{plan}', [PlanController::class, 'update']);
     Route::delete('/plans/{plan}', [PlanController::class, 'destroy']);
+
+    Route::get('/audit', [AuditController::class, 'index']);
+    Route::get('/audit/export', [AuditController::class, 'export']);
+    Route::post('/tenants/{shop}/impersonate', [AuditController::class, 'impersonate']);
 
     Route::post('/recalculate-points', [DashboardController::class, 'apiRecalculatePoints']);
 });

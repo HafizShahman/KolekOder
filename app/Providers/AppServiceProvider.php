@@ -2,8 +2,13 @@
 
 namespace App\Providers;
 
+use App\Domain\Audit\Audit;
+use App\Domain\Audit\AuditObserver;
 use App\Domain\Payments\BillplzGateway;
 use App\Domain\Payments\PaymentGateway;
+use App\Models\Product;
+use App\Models\Promo;
+use App\Models\ShopStaff;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -14,6 +19,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(PaymentGateway::class, BillplzGateway::class);
+        $this->app->scoped(Audit::class);
     }
 
     /**
@@ -21,6 +27,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        Product::observe(AuditObserver::class);
+        Promo::observe(AuditObserver::class);
+        ShopStaff::observe(AuditObserver::class);
     }
 }

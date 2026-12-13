@@ -2,6 +2,7 @@
 
 namespace App\Domain\Orders;
 
+use App\Domain\Audit\Audit;
 use App\Domain\Billing\SubscriptionService;
 use App\Domain\Catalog\OutOfStockException;
 use App\Domain\Catalog\StockService;
@@ -217,6 +218,14 @@ class OrderService
 
         $order->refresh();
         broadcast(new OrderStatusUpdated($order->fresh()));
+
+        if ($status === OrderStatus::Cancelled && $from !== OrderStatus::Cancelled && ($actor || $order->payment_status === 'refunded')) {
+            $number = '#'.Str::afterLast($order->order_number, '-').' · RM '.number_format((float) $order->total_amount, 2);
+            $method = ['fpx' => 'FPX', 'duitnow_qr' => 'DuitNow QR', 'card' => 'Card', 'cash' => 'Cash', 'ewallet' => 'E-wallet'][$order->payment_method] ?? null;
+            $order->payment_status === 'refunded'
+                ? app(Audit::class)->record('refund order', $number.($method ? " · {$method}" : ''), $order->shop_id, $order, actor: $actor)
+                : app(Audit::class)->record('cancelled order', $number, $order->shop_id, $order, actor: $actor);
+        }
 
         if ($status === OrderStatus::Ready && $from !== OrderStatus::Ready) {
             $this->pushReady($order);

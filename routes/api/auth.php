@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Audit\Impersonation;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\InviteController;
 use App\Http\Controllers\Auth\LoginController;
@@ -30,3 +31,10 @@ Route::middleware(['throttle:20,1'])->group(function () {
 Route::get('/user', fn (Request $request) => response()->json([
     'user' => new UserResource($request->user()),
 ]))->middleware('auth:sanctum');
+
+// "View as shop": end it and go back to the admin account.
+Route::post('/impersonate/stop', function (Request $request, Impersonation $impersonation) {
+    abort_unless($impersonation->stop($request->user()), 422, 'You are not viewing as a shop.');
+
+    return response()->json(['message' => 'Stopped viewing as shop.']);
+})->middleware('auth:sanctum');

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Domain\Audit\Audit;
 use Illuminate\Http\Request;
 
 class UserResource extends ModelResource
@@ -20,6 +21,11 @@ class UserResource extends ModelResource
             $data['shop_permissions'] = $membership->isActive()
                 ? array_map(fn ($p) => $p->value, $membership->role->permissions())
                 : [];
+        }
+
+        // "View as shop": the app shows a banner with the admin's name.
+        if ($admin = app(Audit::class)->impersonator()) {
+            $data['impersonator'] = ['id' => $admin->id, 'name' => $admin->name];
         }
 
         // Customers: account details for the Account screen.

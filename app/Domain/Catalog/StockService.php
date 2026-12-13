@@ -2,6 +2,7 @@
 
 namespace App\Domain\Catalog;
 
+use App\Domain\Audit\Audit;
 use App\Events\ProductStockLow;
 use App\Models\Product;
 use App\Models\ProductVariant;
@@ -130,10 +131,11 @@ class StockService
                 }
 
                 $after = max(0, $before + $direction * $qty);
-                $product->update([
+                // Orders move stock all day: that is not an audited change.
+                app(Audit::class)->quietly(fn () => $product->update([
                     'stock_qty' => $after,
                     'is_sold_out' => $after === 0 ? true : ($before === 0 ? false : $product->is_sold_out),
-                ]);
+                ]));
 
                 if ($direction < 0 && $this->crossedLow($product, $before, $after)) {
                     broadcast(new ProductStockLow($product));

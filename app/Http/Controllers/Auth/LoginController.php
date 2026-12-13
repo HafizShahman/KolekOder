@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Domain\Audit\Audit;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Resources\UserResource;
@@ -33,11 +34,40 @@ class LoginController extends Controller
             return response()->json(['message' => 'Your access to this shop is turned off. Ask the owner to turn it back on.'], 403);
         }
 
+        if ($user->role !== 'customer') {
+            // shop id without loading the relation, which would change the login payload.
+            app(Audit::class)->record('login', $this->device($request->userAgent()), $user->membership?->shop_id, actor: $user);
+        }
+
         return response()->json([
             'message' => 'Login successful',
             'user' => new UserResource($user),
             'token' => $user->createToken('auth_token')->plainTextToken,
         ]);
+    }
+
+    /** "Chrome · Android" from the user agent. */
+    private function device(?string $agent): string
+    {
+        $agent = (string) $agent;
+        $browser = match (true) {
+            str_contains($agent, 'Edg/') => 'Edge',
+            str_contains($agent, 'OPR/') => 'Opera',
+            str_contains($agent, 'Chrome/') => 'Chrome',
+            str_contains($agent, 'Firefox/') => 'Firefox',
+            str_contains($agent, 'Safari/') => 'Safari',
+            default => 'Browser',
+        };
+        $os = match (true) {
+            str_contains($agent, 'Android') => 'Android',
+            str_contains($agent, 'iPhone') || str_contains($agent, 'iPad') => 'iOS',
+            str_contains($agent, 'Windows') => 'Windows',
+            str_contains($agent, 'Mac OS') => 'macOS',
+            str_contains($agent, 'Linux') => 'Linux',
+            default => null,
+        };
+
+        return $os ? "{$browser} · {$os}" : $browser;
     }
 
     public function apiLogout(Request $request)
