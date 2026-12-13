@@ -2,12 +2,14 @@
 
 use App\Http\Controllers\Api\PublicPlanController;
 use App\Http\Controllers\Api\PublicShopController;
+use App\Http\Controllers\Api\ShopCodeController;
 use App\Http\Controllers\PaymentWebhookController;
 use Illuminate\Support\Facades\Route;
 
 // ─── Public QR ordering (no account needed) ──────────────────
 Route::middleware(['throttle:60,1'])->group(function () {
     Route::get('/public/plans', [PublicPlanController::class, 'index']);
+    Route::get('/public/shop-code', [ShopCodeController::class, 'available'])->middleware('throttle:30,1');
     Route::get('/public/shop/{initial}', [PublicShopController::class, 'getShop']);
     Route::get('/public/shop/{initial}/products', [PublicShopController::class, 'getProducts']);
     Route::get('/public/shop/{initial}/tables/{token}', [PublicShopController::class, 'getTable']);

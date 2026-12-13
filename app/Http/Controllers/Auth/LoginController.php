@@ -19,7 +19,7 @@ class LoginController extends Controller
 
     public function apiLogin(LoginRequest $request)
     {
-        if (! Auth::attempt($request->validated())) {
+        if (! Auth::attempt($request->only('email', 'password'))) {
             return response()->json([
                 'message' => 'The provided credentials do not match our records.',
             ], 401);
@@ -42,7 +42,7 @@ class LoginController extends Controller
         return response()->json([
             'message' => 'Login successful',
             'user' => new UserResource($user),
-            'token' => $user->createToken('auth_token')->plainTextToken,
+            'token' => $user->createToken('auth_token', ['*'], $request->boolean('remember', true) ? null : now()->addHours(12))->plainTextToken,
         ]);
     }
 

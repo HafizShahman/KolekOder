@@ -16,6 +16,17 @@ class ResetPasswordController extends Controller
 {
     use ResetsPasswords;
 
+    /** One password field in the app; a confirmation that is sent (older form) must still match. */
+    protected function rules(): array
+    {
+        return [
+            'token' => 'required',
+            'email' => 'required|email',
+            'password' => 'required|min:8|max:255',
+            'password_confirmation' => 'sometimes|same:password',
+        ];
+    }
+
     /** After a reset from the emailed form, go to the app's login page. */
     public function redirectTo(): string
     {

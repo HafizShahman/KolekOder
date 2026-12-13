@@ -14,8 +14,9 @@ class PasswordResetTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_reset_link_email_opens_the_reset_form(): void
+    public function test_reset_link_email_opens_the_app_set_new_password_screen(): void
     {
+        config(['app.frontend_url' => 'https://app.example.test']);
         Notification::fake();
         $user = User::factory()->create();
 
@@ -23,10 +24,27 @@ class PasswordResetTest extends TestCase
 
         Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $mail) use ($user) {
             $url = $mail->toMail($user)->actionUrl;
-            $this->get($url)->assertOk()->assertSee('Reset your password');
+            $this->assertStringStartsWith('https://app.example.test/reset-password?token=', $url);
+            $this->assertStringContainsString('email='.urlencode($user->email), $url);
 
             return true;
         });
+
+        // The server form still works for links sent before this change.
+        $this->get('/password/reset/some-token?email='.urlencode($user->email))->assertOk()->assertSee('Reset your password');
+    }
+
+    public function test_api_reset_needs_only_one_password_field(): void
+    {
+        $user = User::factory()->create();
+
+        $this->postJson('/api/reset-password', [
+            'token' => Password::createToken($user),
+            'email' => $user->email,
+            'password' => 'one-field-only',
+        ])->assertOk();
+
+        $this->assertTrue(Hash::check('one-field-only', $user->fresh()->password));
     }
 
     public function test_reset_form_sets_password_and_returns_to_the_app_login(): void

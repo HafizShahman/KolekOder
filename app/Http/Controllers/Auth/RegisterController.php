@@ -23,11 +23,15 @@ class RegisterController extends Controller
                 $request->validated('password'),
                 $request->validated('shop_name'),
                 $request->validated('initial'),
+                $request->validated('phone'),
+                $request->validated('business_type'),
+                $request->validated('plan'),
             )->user
             : $registration->registerCustomer(
                 $request->validated('name'),
                 $request->validated('email'),
                 $request->validated('password'),
+                $request->validated('phone'),
             );
 
         // Authenticate the user directly

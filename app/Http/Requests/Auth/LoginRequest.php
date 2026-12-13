@@ -11,6 +11,8 @@ class LoginRequest extends FormRequest
         return [
             'email' => ['required', 'email'],
             'password' => ['required'],
+            // false: the token lasts 12 hours instead of until sign-out.
+            'remember' => ['sometimes', 'boolean'],
         ];
     }
 }

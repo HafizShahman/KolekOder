@@ -3,10 +3,12 @@
     "shape": {
         "message": "string",
         "shop": {
+            "business_type": "null",
             "created_at": "string",
             "id": "int",
             "initial": "string",
             "is_active": "bool",
+            "phone": "null",
             "shop_logo": "null",
             "shop_name": "string",
             "updated_at": "string",
