@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Customer;
 
 use App\Domain\Analytics\CustomerReport;
+use App\Domain\Loyalty\PromoEngine;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\CustomerResource;
 use App\Http\Resources\OrderResource;
@@ -20,10 +21,18 @@ class DashboardController extends Controller
         ]);
     }
 
-    public function apiRewards(Request $request, CustomerReport $report)
+    public function apiRewards(Request $request, CustomerReport $report, PromoEngine $engine)
     {
-        return response()->json([
-            'rewards' => CustomerResource::collection($report->rewards($request->user())),
-        ]);
+        // Each card with the customer's tier at that shop (null when the shop has no tiers).
+        $rewards = $report->rewards($request->user())->map(function ($customer) use ($engine) {
+            $progress = $engine->tierProgress($customer);
+
+            return (new CustomerResource($customer))->resolve() + [
+                'tier' => $progress['tier'] ? ['name' => $progress['tier']->name, 'multiplier' => (float) $progress['tier']->multiplier, 'perks' => $progress['tier']->perks] : null,
+                'next_tier' => $progress['next'] ? ['name' => $progress['next']->name, 'stamps_to_go' => $progress['next']->min_stamps - $progress['yearly']] : null,
+            ];
+        });
+
+        return response()->json(['rewards' => $rewards]);
     }
 }

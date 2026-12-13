@@ -205,4 +205,18 @@ class LoyaltyGrowthTest extends TestCase
             ->assertJsonPath('stamps_balance', 3)
             ->assertJsonMissingPath('order.customer');
     }
+
+    public function test_rewards_wallet_shows_tier_per_shop(): void
+    {
+        $this->shop->loyaltyTiers()->createMany([
+            ['name' => 'Member', 'min_stamps' => 0, 'multiplier' => 1],
+            ['name' => 'Gold', 'min_stamps' => 10, 'multiplier' => 1.5, 'perks' => 'Free upsize'],
+        ]);
+        $this->complete($this->order(4));
+
+        Sanctum::actingAs($this->customer->user);
+        $this->getJson('/api/v1/customer/rewards')->assertOk()
+            ->assertJsonPath('rewards.0.tier.name', 'Member')
+            ->assertJsonPath('rewards.0.next_tier', ['name' => 'Gold', 'stamps_to_go' => 6]);
+    }
 }

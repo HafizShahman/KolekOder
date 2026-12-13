@@ -7,6 +7,7 @@
                 "created_at": "string",
                 "id": "int",
                 "name": "string",
+                "next_tier": "null",
                 "notes": "null",
                 "phone": "string",
                 "shop": {
@@ -36,6 +37,7 @@
                     "user_id": "int"
                 },
                 "shop_id": "int",
+                "tier": "null",
                 "updated_at": "string",
                 "user_id": "int"
             }
