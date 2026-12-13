@@ -79,6 +79,7 @@ class PlanBillingTest extends TestCase
 
         Sanctum::actingAs($this->shop->user);
         $this->getJson('/api/v1/shop/orders')->assertStatus(402)->assertJsonPath('code', 'subscription_suspended');
+        $this->getJson('/api/v1/shop/settings')->assertOk();
         $this->getJson('/api/v1/shop/billing')->assertOk()->assertJsonPath('subscription.status', 'suspended')->assertJsonPath('invoices.0.status', 'open');
         $product = Product::factory()->for($this->shop)->create();
         $this->postJson('/api/v1/public/orders', ['shop_id' => $this->shop->id, 'items' => [['product_id' => $product->id, 'quantity' => 1]], 'customer_name' => 'A'])
