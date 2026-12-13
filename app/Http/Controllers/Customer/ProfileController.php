@@ -2,45 +2,45 @@
 
 namespace App\Http\Controllers\Customer;
 
+use App\Domain\Accounts\AccountService;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Account\UpdatePasswordRequest;
+use App\Http\Requests\Account\UpdateProfileRequest;
+use App\Http\Resources\UserResource;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 
 class ProfileController extends Controller
 {
-    public function apiShow()
+    public function __construct(private AccountService $accounts)
     {
-        return response()->json(['user' => auth()->user()]);
     }
 
-    public function apiUpdate(Request $request)
+    public function apiShow(Request $request)
     {
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email,' . auth()->id(),
-        ]);
-
-        auth()->user()->update($request->only('name', 'email'));
-        return response()->json(['message' => 'Profile updated!', 'user' => auth()->user()->fresh()]);
+        return response()->json(['user' => new UserResource($request->user())]);
     }
 
-    public function apiUpdatePassword(Request $request)
+    public function apiUpdate(UpdateProfileRequest $request)
     {
-        $request->validate([
-            'current_password' => 'required',
-            'password' => 'required|min:8|confirmed',
-        ]);
+        $user = $this->accounts->updateProfile($request->user(), $request->validated('name'), $request->validated('email'));
 
-        if (!Hash::check($request->current_password, auth()->user()->password)) {
+        return response()->json(['message' => 'Profile updated!', 'user' => new UserResource($user)]);
+    }
+
+    public function apiUpdatePassword(UpdatePasswordRequest $request)
+    {
+        $changed = $this->accounts->changePassword(
+            $request->user(),
+            $request->validated('current_password'),
+            $request->validated('password'),
+        );
+
+        if (! $changed) {
             return response()->json([
                 'message' => 'The provided password does not match our records.',
-                'errors' => ['current_password' => ['The provided password does not match our records.']]
+                'errors' => ['current_password' => ['The provided password does not match our records.']],
             ], 422);
         }
-
-        auth()->user()->update([
-            'password' => Hash::make($request->password)
-        ]);
 
         return response()->json(['message' => 'Password updated successfully!']);
     }
