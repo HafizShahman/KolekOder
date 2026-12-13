@@ -127,6 +127,9 @@ class LoyaltyGrowthTest extends TestCase
     {
         $this->shop->promos()->create(['name' => '10%', 'type' => 'voucher', 'code' => 'TEN', 'discount_type' => 'percent', 'discount_value' => 10]);
 
+        Sanctum::actingAs($this->shop->user);
+        $this->postJson('/api/v1/shop/vouchers/check', ['code' => 'ten', 'subtotal' => 30])->assertOk()->assertJsonPath('voucher.discount', 3);
+
         $order = $this->order(3, ['voucher_code' => 'ten']);
 
         $this->assertSame('27.00', $order->total_amount);

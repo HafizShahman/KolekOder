@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Shop;
 
 use App\Domain\Loyalty\LoyaltySettings;
+use App\Domain\Loyalty\VoucherService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Shop\PromoRequest;
 use App\Http\Resources\LoyaltyTierResource;
@@ -57,6 +58,15 @@ class LoyaltyController extends Controller
         $this->loyalty->saveTiers($shop, $data['tiers']);
 
         return response()->json(['message' => 'Tiers saved.', 'tiers' => LoyaltyTierResource::collection($shop->loyaltyTiers()->get())]);
+    }
+
+    /** Check a voucher code at the counter. */
+    public function checkVoucher(Request $request, VoucherService $vouchers)
+    {
+        $data = $request->validate(['code' => 'required|string|max:40', 'subtotal' => 'required|numeric|min:0']);
+        ['voucher' => $voucher, 'discount' => $discount] = $vouchers->quote($request->user()->shop, $data['code'], (float) $data['subtotal']);
+
+        return response()->json(['voucher' => ['code' => $voucher->code, 'name' => $voucher->name, 'discount' => $discount]]);
     }
 
     public function storePromo(PromoRequest $request)
