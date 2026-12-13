@@ -83,4 +83,13 @@ class PasswordResetTest extends TestCase
         $this->get('/shop')->assertNotFound();
         $this->getJson('/')->assertOk()->assertJsonStructure(['name', 'api']);
     }
+
+    public function test_forgot_password_answers_the_same_for_unknown_emails(): void
+    {
+        Notification::fake();
+
+        $this->postJson('/api/forgot-password', ['email' => 'nobody@example.test'])->assertOk()->assertJsonStructure(['message']);
+        $this->postJson('/api/forgot-password', ['email' => 'not-an-email'])->assertStatus(422);
+        Notification::assertNothingSent();
+    }
 }
