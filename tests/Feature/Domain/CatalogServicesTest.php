@@ -13,6 +13,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class CatalogServicesTest extends TestCase
@@ -99,6 +100,7 @@ class CatalogServicesTest extends TestCase
 
     public function test_settings_update_details_decodes_hours_and_stores_logo(): void
     {
+        Storage::fake('public');
         $settings = app(ShopSettingsService::class);
         $hours = [['day' => 1, 'is_closed' => false, 'start_time' => '08:00', 'end_time' => '18:00']];
 
@@ -110,7 +112,8 @@ class CatalogServicesTest extends TestCase
 
         $this->assertSame('Kopi Co', $shop->fresh()->shop_name);
         $this->assertSame($hours, $shop->fresh()->operation_hours);
-        $this->assertStringStartsWith('data:image/jpeg;base64,', $shop->fresh()->shop_logo);
+        Storage::disk('public')->assertExists($shop->fresh()->logo_path);
+        $this->assertStringEndsWith($shop->fresh()->logo_path, $shop->fresh()->shop_logo);
     }
 
     public function test_settings_update_colors_defaults_theme(): void

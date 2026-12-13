@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use App\Domain\Catalog\ShopLogo;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,7 +14,15 @@ class Shop extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['user_id', 'shop_name', 'initial', 'shop_logo', 'notification_sound', 'shop_address', 'color_setting', 'day_start_time', 'is_active', 'redemption_threshold', 'redemption_reward', 'operation_hours'];
+    protected $fillable = ['user_id', 'shop_name', 'initial', 'notification_sound', 'shop_address', 'color_setting', 'day_start_time', 'is_active', 'redemption_threshold', 'redemption_reward', 'operation_hours'];
+
+    /**
+     * The API has always sent the logo as "shop_logo"; it is now the public
+     * URL of the file at logo_path instead of a base64 data URI.
+     */
+    protected $appends = ['shop_logo'];
+
+    protected $hidden = ['logo_path'];
 
     protected $casts = [
         'color_setting' => 'array',
@@ -19,6 +30,11 @@ class Shop extends Model
         'redemption_threshold' => 'integer',
         'operation_hours' => 'array',
     ];
+
+    protected function shopLogo(): Attribute
+    {
+        return Attribute::get(fn () => app(ShopLogo::class)->url($this->logo_path));
+    }
 
     public function user(): BelongsTo
     {
@@ -56,15 +72,15 @@ class Shop extends Model
     public function getOperationHoursForDay(int $dayOfWeek): ?array
     {
         $hours = $this->operation_hours;
-        if (!is_array($hours)) {
+        if (! is_array($hours)) {
             return null;
         }
 
         foreach ($hours as $key => $val) {
-            if (is_array($val) && isset($val['day']) && (int)$val['day'] === $dayOfWeek) {
+            if (is_array($val) && isset($val['day']) && (int) $val['day'] === $dayOfWeek) {
                 return $val;
             }
-            if ((int)$key === $dayOfWeek && is_array($val)) {
+            if ((int) $key === $dayOfWeek && is_array($val)) {
                 return $val;
             }
         }
@@ -75,7 +91,7 @@ class Shop extends Model
     /**
      * Check if the shop is closed at the given datetime (defaults to now).
      */
-    public function isClosed(?\Carbon\Carbon $date = null): bool
+    public function isClosed(?Carbon $date = null): bool
     {
         $now = $date ?: now();
         $hours = $this->operation_hours;
@@ -88,9 +104,9 @@ class Shop extends Model
         // Yesterday's shift check
         $yesterday = $now->copy()->subDay();
         $yesterdayConf = $this->getOperationHoursForDay($yesterday->dayOfWeek);
-        if ($yesterdayConf && !($yesterdayConf['is_closed'] ?? false)) {
-            $yStart = \Carbon\Carbon::parse($yesterday->toDateString() . ' ' . ($yesterdayConf['start_time'] ?? '00:00'));
-            $yEnd = \Carbon\Carbon::parse($yesterday->toDateString() . ' ' . ($yesterdayConf['end_time'] ?? '23:59'));
+        if ($yesterdayConf && ! ($yesterdayConf['is_closed'] ?? false)) {
+            $yStart = Carbon::parse($yesterday->toDateString().' '.($yesterdayConf['start_time'] ?? '00:00'));
+            $yEnd = Carbon::parse($yesterday->toDateString().' '.($yesterdayConf['end_time'] ?? '23:59'));
             if ($yEnd->lte($yStart)) {
                 $yEnd->addDay();
             }
@@ -101,9 +117,9 @@ class Shop extends Model
 
         // Today's shift check
         $todayConf = $this->getOperationHoursForDay($now->dayOfWeek);
-        if ($todayConf && !($todayConf['is_closed'] ?? false)) {
-            $tStart = \Carbon\Carbon::parse($now->toDateString() . ' ' . ($todayConf['start_time'] ?? '00:00'));
-            $tEnd = \Carbon\Carbon::parse($now->toDateString() . ' ' . ($todayConf['end_time'] ?? '23:59'));
+        if ($todayConf && ! ($todayConf['is_closed'] ?? false)) {
+            $tStart = Carbon::parse($now->toDateString().' '.($todayConf['start_time'] ?? '00:00'));
+            $tEnd = Carbon::parse($now->toDateString().' '.($todayConf['end_time'] ?? '23:59'));
             if ($tEnd->lte($tStart)) {
                 $tEnd->addDay();
             }
@@ -118,7 +134,7 @@ class Shop extends Model
     /**
      * Get the business date range for a given date (defaults to now).
      */
-    public function getBusinessDateRange(?\Carbon\Carbon $date = null): array
+    public function getBusinessDateRange(?Carbon $date = null): array
     {
         $now = $date ?: now();
         $hours = $this->operation_hours;
@@ -126,8 +142,8 @@ class Shop extends Model
         if (empty($hours)) {
             $dayStartTime = $this->day_start_time ?: '00:00';
             $currentDate = $now->copy()->startOfDay();
-            $startOfShiftToday = \Carbon\Carbon::parse($currentDate->toDateString() . ' ' . $dayStartTime);
-            
+            $startOfShiftToday = Carbon::parse($currentDate->toDateString().' '.$dayStartTime);
+
             if ($now->lt($startOfShiftToday)) {
                 $start = $startOfShiftToday->copy()->subDay();
                 $end = $startOfShiftToday->copy();
@@ -135,15 +151,16 @@ class Shop extends Model
                 $start = $startOfShiftToday->copy();
                 $end = $startOfShiftToday->copy()->addDay();
             }
+
             return [$start, $end];
         }
 
         // Check if we are in yesterday's shift
         $yesterday = $now->copy()->subDay();
         $yesterdayConf = $this->getOperationHoursForDay($yesterday->dayOfWeek);
-        if ($yesterdayConf && !($yesterdayConf['is_closed'] ?? false)) {
-            $yStart = \Carbon\Carbon::parse($yesterday->toDateString() . ' ' . ($yesterdayConf['start_time'] ?? '00:00'));
-            $yEnd = \Carbon\Carbon::parse($yesterday->toDateString() . ' ' . ($yesterdayConf['end_time'] ?? '23:59'));
+        if ($yesterdayConf && ! ($yesterdayConf['is_closed'] ?? false)) {
+            $yStart = Carbon::parse($yesterday->toDateString().' '.($yesterdayConf['start_time'] ?? '00:00'));
+            $yEnd = Carbon::parse($yesterday->toDateString().' '.($yesterdayConf['end_time'] ?? '23:59'));
             if ($yEnd->lte($yStart)) {
                 $yEnd->addDay();
             }
@@ -154,9 +171,9 @@ class Shop extends Model
 
         // Check if we are in today's shift
         $todayConf = $this->getOperationHoursForDay($now->dayOfWeek);
-        if ($todayConf && !($todayConf['is_closed'] ?? false)) {
-            $tStart = \Carbon\Carbon::parse($now->toDateString() . ' ' . ($todayConf['start_time'] ?? '00:00'));
-            $tEnd = \Carbon\Carbon::parse($now->toDateString() . ' ' . ($todayConf['end_time'] ?? '23:59'));
+        if ($todayConf && ! ($todayConf['is_closed'] ?? false)) {
+            $tStart = Carbon::parse($now->toDateString().' '.($todayConf['start_time'] ?? '00:00'));
+            $tEnd = Carbon::parse($now->toDateString().' '.($todayConf['end_time'] ?? '23:59'));
             if ($tEnd->lte($tStart)) {
                 $tEnd->addDay();
             }
@@ -167,15 +184,15 @@ class Shop extends Model
 
         // Fallback: Default shift boundary calculation
         $defaultStartTime = '00:00';
-        if ($todayConf && !($todayConf['is_closed'] ?? false)) {
+        if ($todayConf && ! ($todayConf['is_closed'] ?? false)) {
             $defaultStartTime = $todayConf['start_time'] ?? '00:00';
         } else {
             $defaultStartTime = $this->day_start_time ?: '00:00';
         }
-        
+
         $currentDate = $now->copy()->startOfDay();
-        $startOfShiftToday = \Carbon\Carbon::parse($currentDate->toDateString() . ' ' . $defaultStartTime);
-        
+        $startOfShiftToday = Carbon::parse($currentDate->toDateString().' '.$defaultStartTime);
+
         if ($now->lt($startOfShiftToday)) {
             $start = $startOfShiftToday->copy()->subDay();
             $end = $startOfShiftToday->copy();
@@ -183,51 +200,55 @@ class Shop extends Model
             $start = $startOfShiftToday->copy();
             $end = $startOfShiftToday->copy()->addDay();
         }
-        
+
         return [$start, $end];
     }
 
     /**
      * Get the start and end datetimes for a specific business date.
      */
-    public function getShiftRangeForBusinessDate(\Carbon\Carbon $businessDate): array
+    public function getShiftRangeForBusinessDate(Carbon $businessDate): array
     {
         $dayOfWeek = $businessDate->dayOfWeek;
         $hours = $this->operation_hours;
 
         if (empty($hours)) {
             $dayStartTime = $this->day_start_time ?: '00:00';
-            $start = \Carbon\Carbon::parse($businessDate->toDateString() . ' ' . $dayStartTime);
+            $start = Carbon::parse($businessDate->toDateString().' '.$dayStartTime);
             $end = $start->copy()->addDay();
+
             return [$start, $end];
         }
 
         $conf = $this->getOperationHoursForDay($dayOfWeek);
-        if ($conf && !($conf['is_closed'] ?? false)) {
+        if ($conf && ! ($conf['is_closed'] ?? false)) {
             $startTime = $conf['start_time'] ?? '00:00';
             $endTime = $conf['end_time'] ?? '23:59';
-            
-            $start = \Carbon\Carbon::parse($businessDate->toDateString() . ' ' . $startTime);
-            $end = \Carbon\Carbon::parse($businessDate->toDateString() . ' ' . $endTime);
+
+            $start = Carbon::parse($businessDate->toDateString().' '.$startTime);
+            $end = Carbon::parse($businessDate->toDateString().' '.$endTime);
             if ($end->lte($start)) {
                 $end->addDay();
             }
+
             return [$start, $end];
         }
 
         // Fallback for closed day or empty config
         $dayStartTime = $this->day_start_time ?: '00:00';
-        $start = \Carbon\Carbon::parse($businessDate->toDateString() . ' ' . $dayStartTime);
+        $start = Carbon::parse($businessDate->toDateString().' '.$dayStartTime);
         $end = $start->copy()->addDay();
+
         return [$start, $end];
     }
 
     /**
      * Get the current business date string (Y-m-d).
      */
-    public function getBusinessDate(?\Carbon\Carbon $date = null): string
+    public function getBusinessDate(?Carbon $date = null): string
     {
         $range = $this->getBusinessDateRange($date);
+
         return $range[0]->toDateString();
     }
 }

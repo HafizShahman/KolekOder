@@ -10,6 +10,8 @@ use Illuminate\Http\UploadedFile;
  */
 class ShopSettingsService
 {
+    public function __construct(private ShopLogo $logos) {}
+
     /**
      * @param  array{shop_name: string, initial?: string|null, shop_address?: string|null, day_start_time?: string|null,
      *               redemption_threshold?: int|null, redemption_reward?: string|null, operation_hours?: string|array|null}  $data
@@ -26,14 +28,15 @@ class ShopSettingsService
             $attributes['operation_hours'] = is_string($hours) ? json_decode($hours, true) : $hours;
         }
 
-        if ($logo) {
-            $attributes['shop_logo'] = $this->toDataUri($logo);
-        }
         if ($sound) {
             $attributes['notification_sound'] = $this->toDataUri($sound);
         }
 
         $shop->update($attributes);
+
+        if ($logo) {
+            $this->logos->replace($shop, $logo);
+        }
 
         return $shop;
     }
