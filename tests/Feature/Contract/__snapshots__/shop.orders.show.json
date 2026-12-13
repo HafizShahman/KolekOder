@@ -18,7 +18,9 @@
                 "user_id": "int"
             },
             "customer_id": "int",
+            "fulfilment": "string",
             "handled_by": "null",
+            "handler": "null",
             "id": "int",
             "is_archived": "bool",
             "items": [
@@ -59,10 +61,13 @@
             ],
             "notes": "null",
             "order_number": "string",
+            "pickup_at": "null",
             "preparing_at": "null",
             "ready_at": "null",
             "shop_id": "int",
             "status": "string",
+            "table": "null",
+            "table_id": "null",
             "total_amount": "string",
             "total_cups": "int",
             "tracking_token": "string",

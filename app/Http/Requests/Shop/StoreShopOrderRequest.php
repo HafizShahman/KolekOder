@@ -20,6 +20,9 @@ class StoreShopOrderRequest extends FormRequest
             'items.*.note' => 'nullable|string|max:200',
             'customer_id' => ['nullable', Rule::exists('customers', 'id')->where('shop_id', $shopId)],
             'notes' => 'nullable|string|max:500',
+            'fulfilment' => 'nullable|in:dine_in,takeaway',
+            'table_id' => ['nullable', 'integer', Rule::exists('shop_tables', 'id')->where('shop_id', $shopId)],
+            'pickup_at' => 'nullable|date',
         ];
     }
 }

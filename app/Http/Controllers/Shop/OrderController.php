@@ -57,7 +57,7 @@ class OrderController extends Controller
         $this->authorize('view', $order);
 
         return response()->json([
-            'order' => new OrderResource($order->load(['customer', 'items.product'])),
+            'order' => new OrderResource($order->load(['customer', 'items.product', 'table', 'handler'])),
         ]);
     }
 

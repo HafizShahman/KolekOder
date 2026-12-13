@@ -4,6 +4,7 @@ use App\Http\Controllers\Shop\CatalogController;
 use App\Http\Controllers\Shop\CustomerController;
 use App\Http\Controllers\Shop\DashboardController;
 use App\Http\Controllers\Shop\OrderController;
+use App\Http\Controllers\Shop\OrderingController;
 use App\Http\Controllers\Shop\RedemptionController;
 use App\Http\Controllers\Shop\SettingController;
 use App\Http\Controllers\Shop\StaffController;
@@ -29,6 +30,7 @@ Route::middleware(['auth:sanctum', 'role:shop', 'shop.can'])->prefix('shop')->gr
         Route::get('orders/{order}', [OrderController::class, 'apiShow']);
         Route::patch('/orders/{order}/status', [OrderController::class, 'apiUpdateStatus']);
 
+        Route::get('/settings/ordering', [OrderingController::class, 'show']);
         Route::get('/customers', [CustomerController::class, 'apiIndex']);
         Route::post('/customers', [CustomerController::class, 'apiStore']);
     });
@@ -64,6 +66,12 @@ Route::middleware(['auth:sanctum', 'role:shop', 'shop.can'])->prefix('shop')->gr
     Route::middleware('shop.can:manage_shop')->group(function () {
         Route::post('/settings', [SettingController::class, 'apiUpdateShop']); // POST: multipart logo/sound upload
         Route::put('/settings/colors', [SettingController::class, 'apiUpdateColor']);
+
+        Route::put('/settings/ordering', [OrderingController::class, 'update']);
+        Route::post('/settings/tables', [OrderingController::class, 'store']);
+        Route::put('/settings/tables/{table}', [OrderingController::class, 'updateTable']);
+        Route::post('/settings/tables/{table}/rotate', [OrderingController::class, 'rotate']);
+        Route::delete('/settings/tables/{table}', [OrderingController::class, 'destroy']);
 
         Route::get('/staff', [StaffController::class, 'index']);
         Route::post('/staff', [StaffController::class, 'store']);

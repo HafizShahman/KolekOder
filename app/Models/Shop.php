@@ -14,7 +14,7 @@ class Shop extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['user_id', 'shop_name', 'initial', 'notification_sound', 'shop_address', 'color_setting', 'day_start_time', 'is_active', 'redemption_threshold', 'redemption_reward', 'operation_hours'];
+    protected $fillable = ['user_id', 'shop_name', 'initial', 'notification_sound', 'shop_address', 'color_setting', 'day_start_time', 'is_active', 'redemption_threshold', 'redemption_reward', 'operation_hours', 'tables_enabled', 'pickup_scheduling_enabled', 'pickup_slot_minutes', 'pickup_lead_minutes', 'pickup_slot_capacity'];
 
     /**
      * The API has always sent the logo as "shop_logo"; it is now the public
@@ -29,6 +29,11 @@ class Shop extends Model
         'is_active' => 'boolean',
         'redemption_threshold' => 'integer',
         'operation_hours' => 'array',
+        'tables_enabled' => 'boolean',
+        'pickup_scheduling_enabled' => 'boolean',
+        'pickup_slot_minutes' => 'integer',
+        'pickup_lead_minutes' => 'integer',
+        'pickup_slot_capacity' => 'integer',
     ];
 
     /** The owner always has an owner membership, so staff and owners resolve their shop the same way. */
@@ -42,6 +47,11 @@ class Shop extends Model
                 );
             }
         });
+    }
+
+    public function tables(): HasMany
+    {
+        return $this->hasMany(ShopTable::class)->orderBy('sort_order')->orderBy('id');
     }
 
     public function staff(): HasMany

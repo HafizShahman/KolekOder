@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domain\Ordering\PickupSlots;
+use App\Domain\Ordering\TableService;
 use App\Domain\Orders\OrderService;
 use App\Domain\Orders\ShopClosedException;
 use App\Http\Controllers\Controller;
@@ -28,8 +30,33 @@ class PublicShopController extends Controller
         return response()->json(['shop' => $shop->only([
             'id', 'shop_name', 'initial', 'shop_logo', 'shop_address',
             'color_setting', 'redemption_threshold', 'redemption_reward', 'is_active',
-            'operation_hours', 'day_start_time',
+            'operation_hours', 'day_start_time', 'tables_enabled', 'pickup_scheduling_enabled',
         ])]);
+    }
+
+    /** The table a QR code points at (so the menu can say "Table 3"). */
+    public function getTable(string $initial, string $token, TableService $tables)
+    {
+        $shop = Shop::where('initial', $initial)->where('is_active', true)->firstOrFail();
+        $table = $tables->resolve($shop, $token);
+
+        return response()->json(['table' => ['label' => $table->label, 'token' => $table->qr_token]]);
+    }
+
+    /** Pickup slots for one day (default today) and the days that have any. */
+    public function getPickupSlots(Request $request, string $initial, PickupSlots $slots)
+    {
+        $shop = Shop::where('initial', $initial)->where('is_active', true)->firstOrFail();
+        abort_unless($shop->pickup_scheduling_enabled, 404, 'This shop does not take orders for later.');
+
+        $request->validate(['date' => 'nullable|date_format:Y-m-d']);
+        $date = $request->date('date') ?? now();
+
+        return response()->json([
+            'date' => $date->toDateString(),
+            'dates' => $slots->dates($shop),
+            'slots' => $slots->forDate($shop, $date->startOfDay()),
+        ]);
     }
 
     /**

@@ -17,6 +17,7 @@
                 "user_id": "int"
             },
             "customer_id": "int",
+            "fulfilment": "string",
             "handled_by": "int",
             "id": "int",
             "items": [
@@ -57,6 +58,7 @@
             ],
             "notes": "string",
             "order_number": "string",
+            "pickup_at": "null",
             "shop": {
                 "color_setting": {
                     "primary": "string",
@@ -70,16 +72,23 @@
                 "is_active": "bool",
                 "notification_sound": "null",
                 "operation_hours": "null",
+                "pickup_lead_minutes": "int",
+                "pickup_scheduling_enabled": "bool",
+                "pickup_slot_capacity": "null",
+                "pickup_slot_minutes": "int",
                 "redemption_reward": "string",
                 "redemption_threshold": "int",
                 "shop_address": "string",
                 "shop_logo": "null",
                 "shop_name": "string",
+                "tables_enabled": "bool",
                 "updated_at": "string",
                 "user_id": "int"
             },
             "shop_id": "int",
             "status": "string",
+            "table": "null",
+            "table_id": "null",
             "total_amount": "string",
             "total_cups": "int",
             "type": "string",

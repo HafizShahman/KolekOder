@@ -5,6 +5,9 @@ namespace App\Domain\Orders;
 use App\Domain\Catalog\OutOfStockException;
 use App\Domain\Catalog\StockService;
 use App\Domain\Loyalty\StampService;
+use App\Domain\Ordering\OrderingException;
+use App\Domain\Ordering\PickupSlots;
+use App\Domain\Ordering\TableService;
 use App\Events\NewOrderReceived;
 use App\Events\OrderStatusUpdated;
 use App\Models\Customer;
@@ -13,6 +16,7 @@ use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -24,7 +28,12 @@ use Illuminate\Support\Facades\DB;
  */
 class OrderService
 {
-    public function __construct(private StampService $stamps, private StockService $stock) {}
+    public function __construct(
+        private StampService $stamps,
+        private StockService $stock,
+        private PickupSlots $slots,
+        private TableService $tables,
+    ) {}
 
     /**
      * An order keyed in by the shop at the counter.
@@ -35,11 +44,13 @@ class OrderService
     {
         $order = DB::transaction(function () use ($shop, $data, $actor) {
             [$items, $totalAmount, $totalCups] = $this->priceItems($shop, $data['items'], onlyAvailable: false);
+            $fulfilment = $this->fulfilment($shop, $data);
 
             $order = Order::create([
                 'shop_id' => $shop->id,
                 'customer_id' => $data['customer_id'] ?? null,
                 'handled_by' => $actor?->id,
+                ...$fulfilment,
                 'type' => count($data['items']) > 1 ? 'bulk' : 'single',
                 'total_amount' => $totalAmount,
                 'total_cups' => $totalCups,
@@ -72,11 +83,14 @@ class OrderService
      */
     public function placePublicOrder(Shop $shop, array $data, ?User $user = null): Order
     {
-        if ($shop->isClosed()) {
+        // A pre-order for a later pickup slot is allowed while the shop is closed.
+        if ($shop->isClosed() && empty($data['pickup_at'])) {
             throw new ShopClosedException;
         }
 
         return DB::transaction(function () use ($shop, $data, $user) {
+            $fulfilment = $this->fulfilment($shop, $data);
+
             [$items, $totalAmount, $totalCups] = $this->priceItems($shop, $data['items'], onlyAvailable: true);
 
             // The customer comes from the auth token only, never the request body.
@@ -98,6 +112,7 @@ class OrderService
                 'total_cups' => $totalCups,
                 'status' => OrderStatus::Pending,
                 'tracking_token' => bin2hex(random_bytes(16)),
+                ...$fulfilment,
                 'notes' => "Public Order: {$name}".($phone ? " ({$phone})" : ''),
             ]);
 
@@ -107,7 +122,7 @@ class OrderService
 
             $this->stock->deduct($this->quantitiesOf($items));
 
-            broadcast(new NewOrderReceived($order->fresh(['shop', 'items.product', 'customer'])));
+            broadcast(new NewOrderReceived($order->fresh(['shop', 'items.product', 'customer', 'table'])));
 
             return $order;
         });
@@ -283,5 +298,35 @@ class OrderService
         }
 
         return $quantities;
+    }
+
+    /**
+     * Dine-in (with a table) or takeaway (optionally for a later pickup slot).
+     *
+     * @param  array{fulfilment?: string|null, table_token?: string|null, table_id?: int|null, pickup_at?: string|null}  $data
+     * @return array{fulfilment: string, table_id: int|null, pickup_at: Carbon|null}
+     *
+     * @throws OrderingException
+     */
+    private function fulfilment(Shop $shop, array $data): array
+    {
+        $hasTable = ! empty($data['table_token']) || ! empty($data['table_id']);
+        $fulfilment = $data['fulfilment'] ?? ($hasTable ? 'dine_in' : 'takeaway');
+
+        if ($fulfilment === 'dine_in') {
+            if (! empty($data['pickup_at'])) {
+                throw new OrderingException('A dine-in order cannot have a pickup time.');
+            }
+            // Counter orders may be dine-in without naming a table.
+            $table = $hasTable ? $this->tables->resolve($shop, $data['table_token'] ?? null, $data['table_id'] ?? null) : null;
+
+            return ['fulfilment' => 'dine_in', 'table_id' => $table?->id, 'pickup_at' => null];
+        }
+
+        $pickupAt = ! empty($data['pickup_at'])
+            ? $this->slots->assertBookable($shop, Carbon::parse($data['pickup_at']))
+            : null;
+
+        return ['fulfilment' => 'takeaway', 'table_id' => null, 'pickup_at' => $pickupAt];
     }
 }

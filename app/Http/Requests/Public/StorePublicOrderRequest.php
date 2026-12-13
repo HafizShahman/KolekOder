@@ -18,6 +18,9 @@ class StorePublicOrderRequest extends FormRequest
             'items.*.note' => 'nullable|string|max:200',
             'customer_name' => 'required|string|max:255',
             'customer_phone' => 'nullable|string|max:30',
+            'fulfilment' => 'nullable|in:dine_in,takeaway',
+            'table_token' => 'nullable|string|max:32',
+            'pickup_at' => 'nullable|date',
         ];
     }
 }

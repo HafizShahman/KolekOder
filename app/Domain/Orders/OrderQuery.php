@@ -24,7 +24,7 @@ class OrderQuery
      */
     public function activeForShop(Shop $shop, array $filters, int $perPage = 15): LengthAwarePaginator
     {
-        $query = Order::with(['customer', 'items.product'])
+        $query = Order::with(['customer', 'items.product', 'table', 'handler'])
             ->where('shop_id', $shop->id)
             ->where('is_archived', false)
             ->latest();
@@ -92,7 +92,7 @@ class OrderQuery
     /** Archived orders for one business day. */
     public function archivedDay(Shop $shop, string $date): Collection
     {
-        return Order::with(['customer', 'items.product'])
+        return Order::with(['customer', 'items.product', 'table', 'handler'])
             ->where('shop_id', $shop->id)
             ->where('is_archived', true)
             ->whereDate('business_date', $date)
