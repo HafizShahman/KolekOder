@@ -92,7 +92,9 @@
             "total_cups": "int",
             "tracking_token": "string",
             "type": "string",
-            "updated_at": "string"
-        }
+            "updated_at": "string",
+            "voucher": "null"
+        },
+        "stamps_balance": "int"
     }
 }

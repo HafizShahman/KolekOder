@@ -14,6 +14,7 @@ use App\Http\Resources\CategoryResource;
 use App\Http\Resources\OrderResource;
 use App\Http\Resources\ProductResource;
 use App\Models\Category;
+use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Shop;
@@ -106,12 +107,16 @@ class PublicShopController extends Controller
             'token' => 'required|string',
         ]);
 
-        $order = Order::with(['shop', 'items.product', 'table'])
+        $order = Order::with(['shop', 'items.product', 'table', 'voucher'])
             ->where('id', $orderId)
             ->where('tracking_token', $request->token)
             ->firstOrFail();
 
-        return response()->json(['order' => new OrderResource($order)]);
+        return response()->json([
+            'order' => new OrderResource($order),
+            // For the receipt's "+N stamps · now M": the card's balance at this shop.
+            'stamps_balance' => $order->customer_id ? Customer::whereKey($order->customer_id)->value('collect_points') : null,
+        ]);
     }
 
     /**

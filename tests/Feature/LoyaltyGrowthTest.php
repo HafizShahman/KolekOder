@@ -190,4 +190,19 @@ class LoyaltyGrowthTest extends TestCase
         $this->getJson("/api/public/shop/{$this->shop->initial}")->assertOk()
             ->assertJsonCount(1, 'promos')->assertJsonPath('promos.0.name', 'Bonus day');
     }
+
+    public function test_receipt_shows_stamps_earned_balance_and_voucher(): void
+    {
+        $this->shop->promos()->create(['name' => 'RM 2 off', 'type' => 'voucher', 'code' => 'TWO', 'discount_type' => 'fixed', 'discount_value' => 2]);
+        $order = $this->complete($this->order(3, ['voucher_code' => 'two']));
+        $order->forceFill(['tracking_token' => 'tok'])->save(); // counter orders have none; QR orders do
+
+        $this->getJson("/api/v1/public/orders/{$order->id}?token={$order->tracking_token}")
+            ->assertOk()
+            ->assertJsonPath('order.stamps_awarded', 3)
+            ->assertJsonPath('order.discount_amount', '2.00')
+            ->assertJsonPath('order.voucher.code', 'TWO')
+            ->assertJsonPath('stamps_balance', 3)
+            ->assertJsonMissingPath('order.customer');
+    }
 }
