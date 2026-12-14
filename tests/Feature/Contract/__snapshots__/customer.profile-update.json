@@ -1,0 +1,22 @@
+{
+    "status": 200,
+    "shape": {
+        "message": "string",
+        "user": {
+            "birthday": "null",
+            "created_at": "string",
+            "email": "string",
+            "email_verified_at": "string",
+            "id": "int",
+            "name": "string",
+            "notifications": {
+                "order_ready": "bool",
+                "promos": "bool",
+                "rewards": "bool"
+            },
+            "phone": "null",
+            "role": "string",
+            "updated_at": "string"
+        }
+    }
+}

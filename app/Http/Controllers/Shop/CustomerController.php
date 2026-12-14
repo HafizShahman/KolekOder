@@ -2,114 +2,101 @@
 
 namespace App\Http\Controllers\Shop;
 
+use App\Domain\Loyalty\CustomerDirectory;
+use App\Domain\Loyalty\PromoEngine;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Shop\AdjustStampsRequest;
+use App\Http\Requests\Shop\StoreCustomerRequest;
+use App\Http\Resources\CustomerResource;
 use App\Models\Customer;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CustomerController extends Controller
 {
-    public function index(Request $request)
+    public function apiIndex(Request $request, CustomerDirectory $directory)
     {
-        $shop = auth()->user()->shop;
-
-        $query = Customer::where('shop_id', $shop->id)
-            ->withCount('orders')
-            ->withSum(['orders as total_spent' => fn($q) => $q->where('status', 'completed')], 'total_amount')
-            ->latest();
-
-        if ($request->filled('search')) {
-            $s = $request->search;
-            $query->where(fn($q) => $q->where('name', 'like', "%{$s}%")->orWhere('phone', 'like', "%{$s}%"));
-        }
-
-        $customers = $query->paginate(15)->withQueryString();
-
-        // Favorite orders per customer
-        $favorites = DB::table('order_items')
-            ->join('orders', 'order_items.order_id', '=', 'orders.id')
-            ->join('products', 'order_items.product_id', '=', 'products.id')
-            ->whereIn('orders.customer_id', $customers->pluck('id'))
-            ->where('orders.status', 'completed')
-            ->where('orders.shop_id', $shop->id)
-            ->select('orders.customer_id', 'products.name as item_name', DB::raw('SUM(order_items.quantity) as total_qty'))
-            ->groupBy('orders.customer_id', 'products.id', 'products.name')
-            ->orderByDesc('total_qty')
-            ->get()
-            ->groupBy('customer_id')
-            ->map(fn($items) => $items->first()->item_name);
-
-        return view('shop.customers.index', compact('customers', 'favorites'));
-    }
-
-    public function store(Request $request)
-    {
-        $shop = auth()->user()->shop;
-
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'phone' => 'nullable|string|max:20',
-            'notes' => 'nullable|string|max:500',
-        ]);
-
-        Customer::create(array_merge($request->only('name', 'phone', 'notes'), ['shop_id' => $shop->id]));
-        return back()->with('success', 'Customer added!');
-    }
-    public function apiIndex(Request $request)
-    {
-        $shop = auth()->user()->shop;
-
-        $query = Customer::where('shop_id', $shop->id)
-            ->withCount('orders')
-            ->withSum(['orders as total_spent' => fn($q) => $q->where('status', 'completed')], 'total_amount')
-            ->latest();
-
-        if ($request->filled('search')) {
-            $s = $request->search;
-            $query->where(fn($q) => $q->where('name', 'like', "%{$s}%")->orWhere('phone', 'like', "%{$s}%"));
-        }
-
-        $customers = $query->paginate(15);
-
-        // Favorite orders per customer
-        $favorites = DB::table('order_items')
-            ->join('orders', 'order_items.order_id', '=', 'orders.id')
-            ->join('products', 'order_items.product_id', '=', 'products.id')
-            ->whereIn('orders.customer_id', collect($customers->items())->pluck('id'))
-            ->where('orders.status', 'completed')
-            ->where('orders.shop_id', $shop->id)
-            ->select('orders.customer_id', 'products.name as item_name', DB::raw('SUM(order_items.quantity) as total_qty'))
-            ->groupBy('orders.customer_id', 'products.id', 'products.name')
-            ->orderByDesc('total_qty')
-            ->get()
-            ->groupBy('customer_id')
-            ->map(fn($items) => $items->first()->item_name);
+        $shop = $request->user()->shop;
+        $customers = $directory->search($shop, $request->input('search') ?: null, 15, $request->input('visited') ?: null);
 
         return response()->json([
-            'customers' => $customers,
-            'favorites' => $favorites
+            'customers' => $customers->through(fn ($c) => new CustomerResource($c)),
+            'favorites' => $directory->favouriteItems($shop, collect($customers->items())->pluck('id')),
+            'summary' => $directory->summary($shop),
         ]);
     }
 
-    public function apiStore(Request $request)
+    public function apiStore(StoreCustomerRequest $request, CustomerDirectory $directory)
     {
-        $shop = auth()->user()->shop;
-
-        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
-            'name' => 'required|string|max:255',
-            'phone' => 'nullable|string|max:20',
-            'notes' => 'nullable|string|max:500',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json(['errors' => $validator->errors()], 422);
-        }
-
-        $customer = Customer::create(array_merge($request->only('name', 'phone', 'notes'), ['shop_id' => $shop->id]));
+        $customer = $directory->add($request->user()->shop, $request->validated());
 
         return response()->json([
             'message' => 'Customer added successfully!',
-            'customer' => $customer
+            'customer' => new CustomerResource($customer),
         ], 201);
+    }
+
+    /** Shop › Customers › one customer: totals and stamp history. */
+    public function show(Customer $customer, CustomerDirectory $directory, PromoEngine $engine)
+    {
+        $this->authorize('view', $customer);
+        ['tier' => $tier, 'next' => $next, 'yearly' => $yearly] = $engine->tierProgress($customer);
+
+        return response()->json([
+            'customer' => new CustomerResource($directory->detail($customer)),
+            'history' => $directory->history($customer),
+            'tier' => $tier ? ['name' => $tier->name, 'multiplier' => $tier->multiplier, 'perks' => $tier->perks] : null,
+            'next_tier' => $next ? ['name' => $next->name, 'stamps_to_go' => $next->min_stamps - $yearly] : null,
+            'yearly_stamps' => $yearly,
+        ]);
+    }
+
+    public function update(StoreCustomerRequest $request, Customer $customer, CustomerDirectory $directory)
+    {
+        $this->authorize('update', $customer);
+        $customer->update($request->validated());
+
+        return response()->json(['customer' => new CustomerResource($directory->detail($customer))]);
+    }
+
+    /** Add or remove stamps by hand, with a reason. */
+    public function adjust(AdjustStampsRequest $request, Customer $customer, CustomerDirectory $directory)
+    {
+        $this->authorize('update', $customer);
+        $directory->adjust($customer, (int) $request->validated('amount'), $request->validated('reason'), $request->user());
+
+        return response()->json([
+            'customer' => new CustomerResource($directory->detail($customer)),
+            'history' => $directory->history($customer),
+        ]);
+    }
+
+    /** CSV of the (filtered) customer list. */
+    public function export(Request $request, CustomerDirectory $directory): StreamedResponse
+    {
+        $query = $directory->query($request->user()->shop, $request->input('search') ?: null, $request->input('visited') ?: null)->orderBy('name');
+
+        return response()->streamDownload(function () use ($query) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Name', 'Phone', 'Stamps', 'Visits', 'Spent (RM)', 'Last visit', 'Member since']);
+            $query->chunk(500, function ($customers) use ($out) {
+                foreach ($customers as $c) {
+                    fputcsv($out, [
+                        $this->safe($c->name), $this->safe($c->phone), $c->collect_points, $c->visits,
+                        number_format((float) $c->total_spent, 2, '.', ''), $c->last_visit_at ? substr($c->last_visit_at, 0, 10) : '',
+                        $c->created_at?->toDateString(),
+                    ]);
+                }
+            });
+            fclose($out);
+        }, 'customers-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv']);
+    }
+
+    /** Stop spreadsheet apps reading a cell as a formula. */
+    private function safe(?string $value): string
+    {
+        $value = (string) $value;
+
+        return $value !== '' && in_array($value[0], ['=', '+', '-', '@'], true) ? "'".$value : $value;
     }
 }

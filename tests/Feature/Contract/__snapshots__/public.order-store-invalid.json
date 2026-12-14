@@ -1,0 +1,17 @@
+{
+    "status": 422,
+    "shape": {
+        "errors": {
+            "customer_name": [
+                "string"
+            ],
+            "items": [
+                "string"
+            ],
+            "shop_id": [
+                "string"
+            ]
+        },
+        "message": "string"
+    }
+}

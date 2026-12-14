@@ -1,0 +1,20 @@
+{
+    "status": 200,
+    "shape": {
+        "subscriptions": [
+            {
+                "amount": "int",
+                "created_at": "string",
+                "grace_until": "null",
+                "id": "int",
+                "notes": "null",
+                "payment_date": "string",
+                "plan_id": "null",
+                "shop_id": "int",
+                "status": "string",
+                "updated_at": "string",
+                "valid_until": "string"
+            }
+        ]
+    }
+}

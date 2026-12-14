@@ -1,0 +1,11 @@
+{
+    "status": 422,
+    "shape": {
+        "errors": {
+            "name": [
+                "string"
+            ]
+        },
+        "message": "string"
+    }
+}

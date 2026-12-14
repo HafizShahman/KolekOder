@@ -1,0 +1,14 @@
+{
+    "status": 201,
+    "shape": {
+        "customer": {
+            "created_at": "string",
+            "id": "int",
+            "name": "string",
+            "phone": "string",
+            "shop_id": "int",
+            "updated_at": "string"
+        },
+        "message": "string"
+    }
+}

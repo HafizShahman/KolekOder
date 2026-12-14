@@ -25,7 +25,9 @@ return [
         'https://kolekoder.netlify.app',
         'https://kolekoder.vercel.app',
         'https://kolekoder.com',
-        'http://kolekoder.com'
+        'http://kolekoder.com',
+        // The deployed app, and any others, from the environment.
+        ...array_filter(array_map('trim', explode(',', (string) env('CORS_ALLOWED_ORIGINS', env('FRONTEND_URL', ''))))),
     ],
 
     'allowed_origins_patterns' => [],

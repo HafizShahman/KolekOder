@@ -2,72 +2,29 @@
 
 namespace App\Http\Controllers\Customer;
 
+use App\Domain\Orders\OrderQuery;
 use App\Http\Controllers\Controller;
-use App\Models\Customer;
+use App\Http\Resources\OrderResource;
 use App\Models\Order;
 use Illuminate\Http\Request;
 
 class OrderController extends Controller
 {
-    public function index(Request $request)
+    public function apiIndex(Request $request, OrderQuery $query)
     {
-        $user = auth()->user();
-        $customerIds = Customer::where('user_id', $user->id)->pluck('id');
-
-        $query = Order::with(['shop', 'items.product'])
-            ->whereIn('customer_id', $customerIds)
-            ->latest();
-
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-
-        $orders = $query->paginate(15)->withQueryString();
-
-        return view('customer.orders.index', compact('orders'));
-    }
-
-    public function show(Order $order)
-    {
-        $user = auth()->user();
-        $customerIds = Customer::where('user_id', $user->id)->pluck('id');
-        abort_if(!$customerIds->contains($order->customer_id), 403);
-
-        $order->load(['shop', 'items.product']);
-        return view('customer.orders.show', compact('order'));
-    }
-
-    public function apiIndex(Request $request)
-    {
-        $user = auth()->user();
-        $customerIds = Customer::where('user_id', $user->id)->pluck('id');
-
-        $query = Order::with(['shop', 'items.product'])
-            ->whereIn('customer_id', $customerIds)
-            ->latest();
-
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-
-        $orders = $query->paginate(15);
+        $orders = $query->forCustomerUser($request->user(), $request->input('status') ?: null);
 
         return response()->json([
-            'orders' => $orders
+            'orders' => $orders->through(fn ($o) => new OrderResource($o)),
         ]);
     }
 
     public function apiShow(Order $order)
     {
-        $user = auth()->user();
-        $customerIds = Customer::where('user_id', $user->id)->pluck('id');
-
-        if (!$customerIds->contains($order->customer_id)) {
-            return response()->json(['message' => 'Unauthorized Access'], 403);
-        }
+        $this->authorize('view', $order);
 
         return response()->json([
-            'order' => $order->load(['shop', 'items.product'])
+            'order' => new OrderResource($order->load(['shop', 'items.product'])),
         ]);
     }
 }

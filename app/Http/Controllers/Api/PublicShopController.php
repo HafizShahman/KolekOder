@@ -2,31 +2,85 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Events\NewOrderReceived;
+use App\Domain\Loyalty\PromoEngine;
+use App\Domain\Loyalty\VoucherService;
+use App\Domain\Ordering\PickupSlots;
+use App\Domain\Ordering\TableService;
+use App\Domain\Orders\OrderService;
+use App\Domain\Orders\OrderStatus;
+use App\Domain\Orders\ShopClosedException;
+use App\Domain\Payments\PaymentService;
 use App\Http\Controllers\Controller;
-use App\Models\Shop;
-use App\Models\Product;
-use App\Models\Order;
-use App\Models\OrderItem;
+use App\Http\Requests\Public\StorePublicOrderRequest;
+use App\Http\Resources\CategoryResource;
+use App\Http\Resources\OrderResource;
+use App\Http\Resources\ProductResource;
+use App\Models\Category;
 use App\Models\Customer;
+use App\Models\Order;
+use App\Models\Payment;
+use App\Models\Product;
+use App\Models\Shop;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class PublicShopController extends Controller
 {
     /**
      * Get basic shop branding info by its initial.
      */
-    public function getShop($initial)
+    public function getShop($initial, PromoEngine $engine, PaymentService $payments)
     {
         $shop = Shop::where('initial', $initial)->where('is_active', true)->firstOrFail();
 
         // Only expose branding/loyalty fields — never internal data like user_id.
-        return response()->json(['shop' => $shop->only([
-            'id', 'shop_name', 'initial', 'shop_logo', 'shop_address',
-            'color_setting', 'redemption_threshold', 'redemption_reward', 'is_active',
-            'operation_hours', 'day_start_time'
-        ])]);
+        return response()->json([
+            'shop' => $shop->only([
+                'id', 'shop_name', 'initial', 'shop_logo', 'shop_address',
+                'color_setting', 'redemption_threshold', 'redemption_reward', 'is_active',
+                'operation_hours', 'day_start_time', 'tables_enabled', 'pickup_scheduling_enabled',
+                'closures', 'phone',
+            ]),
+            // How customers can pay at checkout.
+            'payments' => ['online' => $payments->onlineAvailable($shop), 'counter' => (bool) $shop->pay_at_counter || ! $payments->onlineAvailable($shop)],
+            // Stamp promos running today, for the menu banner (vouchers stay private).
+            'promos' => $engine->visiblePromos($shop)->map->only(['id', 'name', 'type', 'description', 'multiplier', 'bonus_stamps', 'ends_at'])->values(),
+        ]);
+    }
+
+    /** Check a voucher code at checkout and say how much it takes off. */
+    public function checkVoucher(Request $request, string $initial, VoucherService $vouchers)
+    {
+        $shop = Shop::where('initial', $initial)->where('is_active', true)->firstOrFail();
+        $data = $request->validate(['code' => 'required|string|max:40', 'subtotal' => 'required|numeric|min:0']);
+        ['voucher' => $voucher, 'discount' => $discount] = $vouchers->quote($shop, $data['code'], (float) $data['subtotal']);
+
+        return response()->json(['voucher' => ['code' => $voucher->code, 'name' => $voucher->name, 'discount' => $discount]]);
+    }
+
+    /** The table a QR code points at (so the menu can say "Table 3"). */
+    public function getTable(string $initial, string $token, TableService $tables)
+    {
+        $shop = Shop::where('initial', $initial)->where('is_active', true)->firstOrFail();
+        $table = $tables->resolve($shop, $token);
+
+        return response()->json(['table' => ['label' => $table->label, 'token' => $table->qr_token]]);
+    }
+
+    /** Pickup slots for one day (default today) and the days that have any. */
+    public function getPickupSlots(Request $request, string $initial, PickupSlots $slots)
+    {
+        $shop = Shop::where('initial', $initial)->where('is_active', true)->firstOrFail();
+        abort_unless($shop->pickup_scheduling_enabled, 404, 'This shop does not take orders for later.');
+
+        $request->validate(['date' => 'nullable|date_format:Y-m-d']);
+        $date = $request->date('date') ?? now();
+
+        return response()->json([
+            'date' => $date->toDateString(),
+            'dates' => $slots->dates($shop),
+            'slots' => $slots->forDate($shop, $date->startOfDay()),
+        ]);
     }
 
     /**
@@ -42,7 +96,13 @@ class PublicShopController extends Controller
             ->orderBy('sort_order')
             ->get();
 
-        return response()->json(['products' => $products]);
+        // Sold-out items stay in the list (greyed on the menu); categories drive the tabs.
+        $categories = Category::where('shop_id', $shop->id)->orderBy('sort_order')->orderBy('id')->get();
+
+        return response()->json([
+            'products' => ProductResource::collection($products),
+            'categories' => CategoryResource::collection($categories),
+        ]);
     }
 
     /**
@@ -54,131 +114,64 @@ class PublicShopController extends Controller
             'token' => 'required|string',
         ]);
 
-        $order = Order::with(['shop', 'items.product'])
+        $order = Order::with(['shop', 'items.product', 'table', 'voucher'])
             ->where('id', $orderId)
             ->where('tracking_token', $request->token)
             ->firstOrFail();
 
-        return response()->json(['order' => $order]);
+        $pending = $order->payment_status === 'awaiting'
+            ? Payment::where('order_id', $order->id)->where('status', 'pending')->latest('id')->first()
+            : null;
+
+        return response()->json([
+            'order' => new OrderResource($order),
+            // Waiting for online payment: where to pay (the link from checkout).
+            'payment' => $pending ? ['status' => 'pending', 'url' => $pending->url, 'method' => $pending->method] : null,
+            // For the receipt's "+N stamps · now M": the card's balance at this shop.
+            'stamps_balance' => $order->customer_id ? Customer::whereKey($order->customer_id)->value('collect_points') : null,
+        ]);
     }
 
     /**
      * Store a new public (guest or authenticated) order.
      * Total is always recalculated server-side from actual product prices.
      */
-    public function storeOrder(Request $request)
+    public function storeOrder(StorePublicOrderRequest $request, OrderService $orders, PaymentService $payments)
     {
-        $request->validate([
-            'shop_id'       => 'required|exists:shops,id',
-            'items'         => 'required|array|min:1',
-            'items.*.product_id' => 'required|integer',
-            'items.*.quantity'   => 'required|integer|min:1',
-            'items.*.variant'    => 'nullable|string',
-            'items.*.addons'     => 'nullable|array',
-            'items.*.note'       => 'nullable|string|max:200',
-            'customer_name' => 'required|string|max:255',
-            'customer_phone'=> 'nullable|string|max:30',
-        ]);
+        $shop = Shop::where('id', $request->validated('shop_id'))->where('is_active', true)->firstOrFail();
 
-        // Verify the shop is active
-        $shop = Shop::where('id', $request->shop_id)->where('is_active', true)->firstOrFail();
+        $data = $request->validated();
+        $user = auth('sanctum')->user();
 
-        if ($shop->isClosed()) {
-            return response()->json(['message' => 'The shop is currently closed.'], 422);
+        try {
+            $order = $orders->placePublicOrder($shop, $data, $user);
+        } catch (ShopClosedException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
         }
 
-        return DB::transaction(function () use ($request, $shop) {
-            $totalAmount = 0;
-            $totalCups   = 0;
-            $orderItemsData = [];
+        $paymentUrl = null;
+        if ($order->payment_status === 'awaiting') {
+            try {
+                $paymentUrl = $payments->startForOrder($order, $data['payment'], [
+                    'name' => $data['customer_name'],
+                    'phone' => $data['customer_phone'] ?? null,
+                    'email' => $data['customer_email'] ?? $user?->email,
+                ])->url;
+            } catch (Throwable $e) {
+                report($e);
+                // Nothing was charged: give the stock and voucher back.
+                $order->update(['payment_status' => 'unpaid']);
+                $orders->changeStatus($order, OrderStatus::Cancelled);
 
-            foreach ($request->items as $item) {
-                // Verify product belongs to this shop
-                $product = Product::with(['variants', 'addons'])
-                    ->where('id', $item['product_id'])
-                    ->where('shop_id', $shop->id)
-                    ->where('is_available', true)
-                    ->firstOrFail();
-
-                $qty       = (int) $item['quantity'];
-                $unitPrice = (float) $product->price;
-
-                // Add variant price modifier
-                if (!empty($item['variant'])) {
-                    $variant = $product->variants->where('name', $item['variant'])->first();
-                    if ($variant) {
-                        $unitPrice += (float) $variant->price_modifier;
-                    }
-                }
-
-                // Add addon prices
-                $selectedAddons = [];
-                if (!empty($item['addons'])) {
-                    foreach ($item['addons'] as $addonId) {
-                        $addon = $product->addons->find($addonId);
-                        if ($addon) {
-                            $unitPrice += (float) $addon->price;
-                            $selectedAddons[] = ['id' => $addon->id, 'name' => $addon->name, 'price' => $addon->price];
-                        }
-                    }
-                }
-
-                $sub          = $unitPrice * $qty;
-                $totalAmount += $sub;
-                $totalCups   += $qty;
-
-                // Strip any markup from the customer-supplied note before storing it
-                $note = trim(strip_tags((string) ($item['note'] ?? '')));
-
-                $orderItemsData[] = [
-                    'product_id' => $product->id,
-                    'quantity'   => $qty,
-                    'unit_price' => $unitPrice,
-                    'subtotal'   => $sub,
-                    'variant'    => $item['variant'] ?? null,
-                    'addons'     => !empty($selectedAddons) ? $selectedAddons : [],
-                    'note'       => $note !== '' ? $note : null,
-                ];
+                return response()->json(['message' => 'Online payment is not available right now. Try again, or pay at the counter.'], 503);
             }
+        }
 
-            // Resolve Customer ID from auth token only — never trust user_id from request body
-            $customerId = null;
-            if (auth('sanctum')->check()) {
-                $authUser = auth('sanctum')->user();
-                $customer = Customer::firstOrCreate(
-                    ['user_id' => $authUser->id, 'shop_id' => $shop->id],
-                    ['name' => $request->customer_name, 'phone' => $request->customer_phone ?? null]
-                );
-                $customerId = $customer->id;
-            }
-
-            $trackingToken = bin2hex(random_bytes(16));
-
-            // Strip any markup from customer-supplied values before storing them in notes
-            $customerName  = strip_tags((string) $request->customer_name);
-            $customerPhone = strip_tags((string) $request->customer_phone);
-
-            $order = Order::create([
-                'shop_id'        => $shop->id,
-                'customer_id'    => $customerId,
-                'total_amount'   => $totalAmount,
-                'total_cups'     => $totalCups,
-                'status'         => 'pending',
-                'tracking_token' => $trackingToken,
-                'notes'          => "Public Order: {$customerName}" . ($customerPhone ? " ({$customerPhone})" : ""),
-            ]);
-
-            foreach ($orderItemsData as $d) {
-                $order->items()->create($d);
-            }
-
-            broadcast(new NewOrderReceived($order->fresh(['shop', 'items.product', 'customer'])));
-
-            return response()->json([
-                'message'        => 'Order placed successfully',
-                'order'          => $order->fresh(['shop', 'items']),
-                'tracking_token' => $trackingToken,
-            ]);
-        });
+        return response()->json([
+            'message' => 'Order placed successfully',
+            'order' => new OrderResource($order->fresh(['shop', 'items'])),
+            'tracking_token' => $order->tracking_token,
+            'payment_url' => $paymentUrl,
+        ]);
     }
 }

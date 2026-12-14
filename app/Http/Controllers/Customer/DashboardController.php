@@ -2,71 +2,37 @@
 
 namespace App\Http\Controllers\Customer;
 
+use App\Domain\Analytics\CustomerReport;
+use App\Domain\Loyalty\PromoEngine;
 use App\Http\Controllers\Controller;
-use App\Models\Customer;
-use App\Models\Order;
+use App\Http\Resources\CustomerResource;
+use App\Http\Resources\OrderResource;
+use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
-    public function index()
+    public function apiIndex(Request $request, CustomerReport $report)
     {
-        $user = auth()->user();
-
-        // Get all customer records linked to this user
-        $customerIds = Customer::where('user_id', $user->id)->pluck('id');
-
-        $totalOrders = Order::whereIn('customer_id', $customerIds)->count();
-        $totalSpent = Order::whereIn('customer_id', $customerIds)->where('status', 'completed')->sum('total_amount');
-        $totalPoints = Customer::where('user_id', $user->id)->sum('collect_points');
-
-        $recentOrders = Order::with(['shop', 'items.product'])
-            ->whereIn('customer_id', $customerIds)
-            ->latest()
-            ->take(5)
-            ->get();
-
-        return view('customer.dashboard', compact('totalOrders', 'totalSpent', 'totalPoints', 'recentOrders'));
-    }
-
-    public function apiIndex()
-    {
-        $user = auth()->user();
-
-        // Get all customer records linked to this user
-        $customerIds = Customer::where('user_id', $user->id)->pluck('id');
-
-        $totalOrders = Order::whereIn('customer_id', $customerIds)->count();
-        $totalSpent = Order::whereIn('customer_id', $customerIds)->where('status', 'completed')->sum('total_amount');
-        $totalPoints = Customer::where('user_id', $user->id)->sum('collect_points');
-
-        $recentOrders = Order::with(['shop', 'items.product'])
-            ->whereIn('customer_id', $customerIds)
-            ->latest()
-            ->take(5)
-            ->get();
+        $overview = $report->overview($request->user());
 
         return response()->json([
-            'stats' => [
-                'totalOrders' => $totalOrders,
-                'totalSpent' => $totalSpent,
-                'totalPoints' => $totalPoints
-            ],
-            'recentOrders' => $recentOrders
+            'stats' => $overview['stats'],
+            'recentOrders' => OrderResource::collection($overview['recentOrders']),
         ]);
     }
 
-    public function apiRewards()
+    public function apiRewards(Request $request, CustomerReport $report, PromoEngine $engine)
     {
-        $user = auth()->user();
+        // Each card with the customer's tier at that shop (null when the shop has no tiers).
+        $rewards = $report->rewards($request->user())->map(function ($customer) use ($engine) {
+            $progress = $engine->tierProgress($customer);
 
-        // Get all customer records linked to this user, including their shop info
-        $rewards = Customer::with('shop')
-            ->where('user_id', $user->id)
-            ->where('collect_points', '>', 0)
-            ->get();
+            return (new CustomerResource($customer))->resolve() + [
+                'tier' => $progress['tier'] ? ['name' => $progress['tier']->name, 'multiplier' => (float) $progress['tier']->multiplier, 'perks' => $progress['tier']->perks] : null,
+                'next_tier' => $progress['next'] ? ['name' => $progress['next']->name, 'stamps_to_go' => $progress['next']->min_stamps - $progress['yearly']] : null,
+            ];
+        });
 
-        return response()->json([
-            'rewards' => $rewards
-        ]);
+        return response()->json(['rewards' => $rewards]);
     }
 }

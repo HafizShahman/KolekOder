@@ -1,0 +1,46 @@
+{
+    "status": 200,
+    "shape": {
+        "balance_after": "int",
+        "customer": {
+            "collect_points": "int",
+            "created_at": "string",
+            "id": "int",
+            "name": "string",
+            "notes": "null",
+            "phone": "string",
+            "shop_id": "int",
+            "updated_at": "string",
+            "user_id": "int"
+        },
+        "expires_in": "int",
+        "points_used": "int",
+        "redemption": {
+            "applied_by": "null",
+            "created_at": "string",
+            "customer": {
+                "collect_points": "int",
+                "created_at": "string",
+                "id": "int",
+                "name": "string",
+                "notes": "null",
+                "phone": "string",
+                "shop_id": "int",
+                "updated_at": "string",
+                "user_id": "int"
+            },
+            "customer_id": "int",
+            "expires_at": "string",
+            "id": "int",
+            "order_id": "null",
+            "points_used": "int",
+            "redemption_code": "string",
+            "shop_id": "int",
+            "status": "string",
+            "updated_at": "string"
+        },
+        "reward": "string",
+        "tier": "null",
+        "valid": "bool"
+    }
+}

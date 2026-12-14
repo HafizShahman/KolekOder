@@ -1,0 +1,48 @@
+{
+    "status": 200,
+    "shape": {
+        "customer": {
+            "collect_points": "int",
+            "created_at": "string",
+            "id": "int",
+            "name": "string",
+            "notes": "null",
+            "phone": "string",
+            "shop_id": "int",
+            "updated_at": "string",
+            "user_id": "int"
+        },
+        "message": "string",
+        "order": {
+            "business_date": "string",
+            "cancelled_at": "null",
+            "completed_at": "null",
+            "created_at": "string",
+            "customer_id": "int",
+            "discount_amount": "string",
+            "fulfilment": "string",
+            "handled_by": "null",
+            "id": "int",
+            "is_archived": "bool",
+            "notes": "null",
+            "order_number": "string",
+            "paid_at": "null",
+            "payment_method": "null",
+            "payment_status": "string",
+            "pickup_at": "null",
+            "preparing_at": "null",
+            "promos_applied": "null",
+            "ready_at": "null",
+            "shop_id": "int",
+            "stamps_awarded": "int",
+            "status": "string",
+            "table_id": "null",
+            "total_amount": "string",
+            "total_cups": "int",
+            "tracking_token": "string",
+            "type": "string",
+            "updated_at": "string"
+        },
+        "points_awarded": "int"
+    }
+}

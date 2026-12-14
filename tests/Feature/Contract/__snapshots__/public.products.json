@@ -1,0 +1,45 @@
+{
+    "status": 200,
+    "shape": {
+        "categories": [],
+        "products": [
+            {
+                "addons": [
+                    {
+                        "created_at": "string",
+                        "id": "int",
+                        "name": "string",
+                        "price": "string",
+                        "product_id": "int",
+                        "updated_at": "string"
+                    }
+                ],
+                "category_id": "null",
+                "created_at": "string",
+                "id": "int",
+                "image": "null",
+                "is_available": "bool",
+                "is_sold_out": "bool",
+                "low_stock_threshold": "null",
+                "name": "string",
+                "price": "string",
+                "shop_id": "int",
+                "sort_order": "int",
+                "stock_qty": "null",
+                "updated_at": "string",
+                "variants": [
+                    {
+                        "created_at": "string",
+                        "id": "int",
+                        "is_default": "bool",
+                        "is_sold_out": "bool",
+                        "name": "string",
+                        "price_modifier": "string",
+                        "product_id": "int",
+                        "updated_at": "string"
+                    }
+                ]
+            }
+        ]
+    }
+}

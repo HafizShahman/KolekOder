@@ -1,0 +1,84 @@
+{
+    "status": 200,
+    "shape": {
+        "order": {
+            "business_date": "string",
+            "cancelled_at": "null",
+            "completed_at": "null",
+            "created_at": "string",
+            "customer": {
+                "collect_points": "int",
+                "created_at": "string",
+                "id": "int",
+                "name": "string",
+                "notes": "null",
+                "phone": "string",
+                "shop_id": "int",
+                "updated_at": "string",
+                "user_id": "int"
+            },
+            "customer_id": "int",
+            "discount_amount": "string",
+            "fulfilment": "string",
+            "handled_by": "null",
+            "handler": "null",
+            "id": "int",
+            "is_archived": "bool",
+            "items": [
+                {
+                    "addons": [
+                        {
+                            "id": "int",
+                            "name": "string",
+                            "price": "string"
+                        }
+                    ],
+                    "created_at": "string",
+                    "id": "int",
+                    "note": "string",
+                    "order_id": "int",
+                    "product": {
+                        "category_id": "null",
+                        "created_at": "string",
+                        "id": "int",
+                        "image": "null",
+                        "is_available": "bool",
+                        "is_sold_out": "bool",
+                        "low_stock_threshold": "null",
+                        "name": "string",
+                        "price": "string",
+                        "shop_id": "int",
+                        "sort_order": "int",
+                        "stock_qty": "null",
+                        "updated_at": "string"
+                    },
+                    "product_id": "int",
+                    "quantity": "int",
+                    "subtotal": "string",
+                    "unit_price": "string",
+                    "updated_at": "string",
+                    "variant": "string"
+                }
+            ],
+            "notes": "null",
+            "order_number": "string",
+            "paid_at": "null",
+            "payment_method": "null",
+            "payment_status": "string",
+            "pickup_at": "null",
+            "preparing_at": "null",
+            "promos_applied": "null",
+            "ready_at": "null",
+            "shop_id": "int",
+            "stamps_awarded": "null",
+            "status": "string",
+            "table": "null",
+            "table_id": "null",
+            "total_amount": "string",
+            "total_cups": "int",
+            "tracking_token": "string",
+            "type": "string",
+            "updated_at": "string"
+        }
+    }
+}
