@@ -36,9 +36,13 @@ class DatabaseSeeder extends Seeder
             'user_id' => $shopUser->id,
             'shop_name' => 'Demo Coffee',
             'shop_address' => 'Jalan Demo, 12345',
+            'initial' => 'demo',
             'is_active' => true,
         ]);
-        $shop->forceFill(['plan_id' => Plan::where('slug', 'pro')->value('id')])->save();
+        // On Pro with its trial running, as a new sign-up would be. A paid plan
+        // with no trial and no payment counts as unpaid and locks the shop.
+        $pro = Plan::where('slug', 'pro')->first();
+        $shop->forceFill(['plan_id' => $pro?->id, 'trial_ends_at' => $pro ? today()->addDays($pro->trial_days ?: 14) : null])->save();
 
         // This seeder runs without model events, so add the owner membership here.
         ShopStaff::create(['shop_id' => $shop->id, 'user_id' => $shopUser->id, 'role' => 'owner', 'status' => ShopStaff::ACTIVE, 'joined_at' => now()]);
