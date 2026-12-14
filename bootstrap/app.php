@@ -4,6 +4,7 @@ use App\Http\Middleware\EnsurePlanAllows;
 use App\Http\Middleware\EnsureSubscriptionActive;
 use App\Http\Middleware\Impersonation;
 use App\Http\Middleware\RoleMiddleware;
+use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\ShopAccess;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -24,6 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // There are no server-rendered sign-in pages; guests belong in the app.
         $middleware->redirectGuestsTo(fn () => rtrim(config('app.frontend_url'), '/').'/login');
 
+        $middleware->append(SecurityHeaders::class);
         $middleware->api(append: [Impersonation::class]);
 
         $middleware->alias([

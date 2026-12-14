@@ -14,7 +14,7 @@ class StoreShopOrderRequest extends FormRequest
         return [
             'items' => 'required|array|min:1',
             'items.*.product_id' => ['required', Rule::exists('products', 'id')->where('shop_id', $shopId)],
-            'items.*.quantity' => 'required|integer|min:1',
+            'items.*.quantity' => 'required|integer|min:1|max:999',
             'items.*.variant' => 'nullable|string',
             'items.*.addons' => 'nullable|array',
             'items.*.note' => 'nullable|string|max:200',

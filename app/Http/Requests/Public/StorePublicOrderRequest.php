@@ -10,9 +10,9 @@ class StorePublicOrderRequest extends FormRequest
     {
         return [
             'shop_id' => 'required|exists:shops,id',
-            'items' => 'required|array|min:1',
+            'items' => 'required|array|min:1|max:50',
             'items.*.product_id' => 'required|integer',
-            'items.*.quantity' => 'required|integer|min:1',
+            'items.*.quantity' => 'required|integer|min:1|max:99',
             'items.*.variant' => 'nullable|string',
             'items.*.addons' => 'nullable|array',
             'items.*.note' => 'nullable|string|max:200',
