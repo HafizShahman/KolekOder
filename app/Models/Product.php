@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Domain\Catalog\ProductImage;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,9 +14,17 @@ class Product extends Model
     use HasFactory;
 
     protected $fillable = [
-        'shop_id', 'category_id', 'name', 'price', 'image', 'is_available', 'sort_order',
+        'shop_id', 'category_id', 'name', 'price', 'image_path', 'is_available', 'sort_order',
         'is_sold_out', 'stock_qty', 'low_stock_threshold',
     ];
+
+    /**
+     * The API has always sent the photo as "image"; it is now the public URL
+     * of the file at image_path instead of a base64 data URI.
+     */
+    protected $appends = ['image'];
+
+    protected $hidden = ['image_path'];
 
     protected $casts = [
         'price' => 'decimal:2',
@@ -33,6 +43,11 @@ class Product extends Model
             && $this->low_stock_threshold !== null
             && $this->stock_qty > 0
             && $this->stock_qty <= $this->low_stock_threshold;
+    }
+
+    protected function image(): Attribute
+    {
+        return Attribute::get(fn () => app(ProductImage::class)->url($this->image_path));
     }
 
     public function shop(): BelongsTo

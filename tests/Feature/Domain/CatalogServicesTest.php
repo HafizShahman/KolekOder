@@ -48,11 +48,13 @@ class CatalogServicesTest extends TestCase
         $this->assertNull($product->image);
     }
 
-    public function test_create_product_stores_image_as_data_uri(): void
+    public function test_create_product_stores_image_as_a_file(): void
     {
+        Storage::fake('public');
         $product = $this->products->create($this->shop, ['name' => 'Tea', 'price' => 5], UploadedFile::fake()->image('tea.png'));
 
-        $this->assertStringStartsWith('data:image/png;base64,', $product->image);
+        Storage::disk('public')->assertExists($product->image_path);
+        $this->assertSame(Storage::disk('public')->url($product->image_path), $product->image);
     }
 
     public function test_update_syncs_variants_and_addons(): void

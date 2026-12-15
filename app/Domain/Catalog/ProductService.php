@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\DB;
  */
 class ProductService
 {
+    public function __construct(private ProductImage $images) {}
+
     /** Every product of the shop in menu order, with variants and add-ons. */
     public function forShop(Shop $shop): Collection
     {
@@ -33,8 +35,10 @@ class ProductService
                 'category_id' => $data['category_id'] ?? null,
                 'name' => $data['name'],
                 'price' => $data['price'],
-                'image' => $image ? $this->toDataUri($image) : null,
             ], fn ($v) => $v !== null));
+            if ($image) {
+                $product->forceFill(['image_path' => $this->images->store($product->id, $image)])->save();
+            }
 
             foreach ($data['variants'] ?? [] as $v) {
                 $product->variants()->create($this->variantAttributes($v));
@@ -62,10 +66,14 @@ class ProductService
             if (array_key_exists('category_id', $data)) {
                 $attributes['category_id'] = $data['category_id'];
             }
+            $oldImage = null;
             if ($image) {
-                $attributes['image'] = $this->toDataUri($image);
+                $oldImage = $product->image_path;
+                $attributes['image_path'] = $this->images->store($product->id, $image);
             }
             $product->update($attributes);
+            // The new file is saved; the replaced one goes once the change commits.
+            DB::afterCommit(fn () => $this->images->delete($oldImage));
 
             $this->sync($product, 'variants', $data['variants'] ?? [], fn ($v) => $this->variantAttributes($v));
             $this->sync($product, 'addons', $data['addons'] ?? [], fn ($a) => $this->addonAttributes($a));
@@ -93,7 +101,9 @@ class ProductService
 
     public function delete(Product $product): void
     {
+        $path = $product->image_path;
         $product->delete();
+        $this->images->delete($path);
     }
 
     private function sync(Product $product, string $relation, array $rows, callable $attributes): void
@@ -122,10 +132,5 @@ class ProductService
     private function addonAttributes(array $a): array
     {
         return ['name' => $a['name'], 'price' => $a['price'] ?? 0];
-    }
-
-    private function toDataUri(UploadedFile $file): string
-    {
-        return 'data:'.$file->getMimeType().';base64,'.base64_encode(file_get_contents($file->getRealPath()));
     }
 }
