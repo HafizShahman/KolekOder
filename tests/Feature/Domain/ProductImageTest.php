@@ -69,6 +69,26 @@ class ProductImageTest extends TestCase
         $drop->up();
     }
 
+    public function test_blob_column_is_kept_when_a_moved_file_is_missing(): void
+    {
+        $drop = require database_path('migrations/2026_12_17_000002_drop_image_blob_from_products.php');
+        $drop->down();
+        $product = Product::factory()->create();
+        $product->forceFill(['image_path' => 'product-images/gone.png'])->save();
+
+        try {
+            $drop->up();
+            $this->fail('The blob column was dropped although a file was missing.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('product-images/gone.png', $e->getMessage());
+        }
+        $this->assertTrue(Schema::hasColumn('products', 'image'));
+
+        Storage::disk('public')->put('product-images/gone.png', 'x');
+        $drop->up();
+        $this->assertFalse(Schema::hasColumn('products', 'image'));
+    }
+
     public function test_upload_replace_and_delete_keep_one_file_per_product(): void
     {
         $shop = Shop::factory()->create();
