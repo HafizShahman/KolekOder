@@ -18,7 +18,7 @@ class AdminAccountController extends Controller
 
     public function profile(Request $request)
     {
-        return response()->json(['user' => new UserResource($request->user())]);
+        return response()->json(['user' => new UserResource($request->user()), 'phone' => $request->user()->phone]);
     }
 
     public function updateProfile(UpdateProfileRequest $request)
@@ -29,7 +29,7 @@ class AdminAccountController extends Controller
             $user->update(['phone' => $phone['phone']]);
         }
 
-        return response()->json(['message' => 'Profile saved.', 'user' => new UserResource($user->fresh())]);
+        return response()->json(['message' => 'Profile saved.', 'user' => new UserResource($user->fresh()), 'phone' => $user->fresh()->phone]);
     }
 
     public function updatePassword(UpdatePasswordRequest $request)
