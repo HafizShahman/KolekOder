@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminAccountController;
 use App\Http\Controllers\Admin\AuditController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\PlanController;
@@ -18,6 +19,8 @@ Route::middleware(['auth:sanctum', 'role:system_owner'])->prefix('admin')->group
     Route::get('/shops/export', [PlatformController::class, 'export']);
     Route::get('/shops/{shop}', [PlatformController::class, 'show']);
     Route::post('/shops/{shop}/grace', [PlatformController::class, 'extendGrace']);
+    Route::post('/shops/{shop}/email', [PlatformController::class, 'sendEmail'])->middleware('throttle:30,1');
+    Route::get('/shops/{shop}/emails', [PlatformController::class, 'emails']);
     Route::post('/shops/{shop}/remind', [PlatformController::class, 'remind']);
     Route::put('/shops/{shop}/type', [PlatformController::class, 'setType']);
 
@@ -41,6 +44,13 @@ Route::middleware(['auth:sanctum', 'role:system_owner'])->prefix('admin')->group
     Route::get('/audit', [AuditController::class, 'index']);
     Route::get('/audit/export', [AuditController::class, 'export']);
     Route::post('/tenants/{shop}/impersonate', [AuditController::class, 'impersonate']);
+
+    Route::get('/profile', [AdminAccountController::class, 'profile']);
+    Route::put('/profile', [AdminAccountController::class, 'updateProfile']);
+    Route::put('/profile/password', [AdminAccountController::class, 'updatePassword']);
+    Route::get('/settings', [AdminAccountController::class, 'settings']);
+    Route::put('/settings', [AdminAccountController::class, 'updateSettings']);
+    Route::post('/settings/test-email', [AdminAccountController::class, 'testEmail'])->middleware('throttle:5,1');
 
     Route::post('/recalculate-points', [DashboardController::class, 'apiRecalculatePoints']);
 });

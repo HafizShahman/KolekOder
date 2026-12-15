@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Domain\Analytics\PlatformInsights;
 use App\Domain\Billing\SubscriptionService;
 use App\Domain\Billing\SubscriptionState;
+use App\Domain\Notifications\ClientEmailService;
 use App\Http\Controllers\Controller;
 use App\Models\Shop;
 use Illuminate\Http\Request;
@@ -63,6 +64,20 @@ class PlatformController extends Controller
         $invoice = $subscriptions->sendReminder($shop);
 
         return response()->json(['message' => "Reminder for {$invoice->number} sent to the owner."]);
+    }
+
+    /** Hand-sent welcome or reminder to the shop owner. */
+    public function sendEmail(Request $request, Shop $shop, ClientEmailService $emails)
+    {
+        $type = $request->validate(['type' => ['required', Rule::in(ClientEmailService::TYPES)]])['type'];
+        $emails->send($shop, $type, 'manual', $request->user());
+
+        return response()->json(['message' => 'Email sent to '.$shop->user->email.'.', 'emails' => $emails->history($shop)]);
+    }
+
+    public function emails(Shop $shop, ClientEmailService $emails)
+    {
+        return response()->json(['emails' => $emails->history($shop)]);
     }
 
     public function setType(Request $request, Shop $shop)
