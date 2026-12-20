@@ -104,6 +104,48 @@ class OrderServiceTest extends TestCase
         ]);
     }
 
+    public function test_shop_order_refuses_closed_shop(): void
+    {
+        $closed = Shop::factory()->closed()->create();
+        $product = Product::factory()->create(['shop_id' => $closed->id]);
+
+        $this->expectException(ShopClosedException::class);
+        $this->service->placeShopOrder($closed, ['items' => [['product_id' => $product->id, 'quantity' => 1]]]);
+    }
+
+    public function test_counter_endpoint_says_the_shop_is_closed(): void
+    {
+        $closed = Shop::factory()->closed()->create();
+        $product = Product::factory()->create(['shop_id' => $closed->id]);
+
+        $this->actingAs($closed->user)
+            ->postJson('/api/shop/orders', ['items' => [['product_id' => $product->id, 'quantity' => 1]]])
+            ->assertStatus(422)
+            ->assertJsonPath('message', fn ($m) => str_contains($m, 'closed'));
+        $this->assertSame(0, Order::count());
+    }
+
+    public function test_order_numbers_continue_from_the_highest_and_skip_taken_ones(): void
+    {
+        $this->shop->update(['initial' => 'KOL']);
+        $first = $this->service->placeShopOrder($this->shop, ['items' => [$this->line()]]);
+        $second = $this->service->placeShopOrder($this->shop, ['items' => [$this->line()]]);
+        $this->assertStringEndsWith('-0001', $first->order_number);
+        $this->assertStringEndsWith('-0002', $second->order_number);
+
+        // A deleted order never frees its number for reuse.
+        $first->items()->delete();
+        $first->delete();
+        $third = $this->service->placeShopOrder($this->shop, ['items' => [$this->line()]]);
+        $this->assertStringEndsWith('-0003', $third->order_number);
+
+        // Last year's order on the same day already holds the next number (the code has no year).
+        $prefix = substr($third->order_number, 0, -4);
+        Order::factory()->create(['shop_id' => $this->shop->id, 'order_number' => $prefix.'0004', 'business_date' => now()->subYear()->toDateString()]);
+        $fifth = $this->service->placeShopOrder($this->shop, ['items' => [$this->line()]]);
+        $this->assertSame($prefix.'0005', $fifth->order_number);
+    }
+
     public function test_public_order_refuses_unavailable_product(): void
     {
         $this->product->update(['is_available' => false]);

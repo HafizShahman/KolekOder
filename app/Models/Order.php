@@ -53,26 +53,39 @@ class Order extends Model
             }
 
             if (empty($order->order_number)) {
-                $shopInitial = $shop?->initial ?: 'ORD';
-                $businessDate = Carbon::parse($order->business_date);
-                $dateCode = $businessDate->format('dm');
-
-                if ($shop) {
-                    [$start, $end] = $shop->getShiftRangeForBusinessDate($businessDate);
-                } else {
-                    $start = $businessDate->copy()->startOfDay();
-                    $end = $start->copy()->addDay();
-                }
-
-                $shiftCount = static::lockForUpdate()
-                    ->where('shop_id', $order->shop_id)
-                    ->where('created_at', '>=', $start)
-                    ->where('created_at', '<', $end)
-                    ->count() + 1;
-
-                $order->order_number = strtoupper($shopInitial).'-'.$dateCode.'-'.str_pad($shiftCount, 4, '0', STR_PAD_LEFT);
+                $order->order_number = static::nextOrderNumber($order, $shop);
             }
         });
+    }
+
+    /**
+     * Next free order number for the order's shop and business date: INITIAL-DDMM-NNNN.
+     *
+     * The sequence follows the stored business_date, so an order taken outside the
+     * shop's opening hours (say 00:49 after a 23:59 close) still counts. It continues
+     * from the highest number already used, so a deleted order never frees a number,
+     * and it steps past any number already taken, because the column is unique across
+     * every shop and the code carries no year.
+     */
+    protected static function nextOrderNumber(Order $order, ?Shop $shop): string
+    {
+        $prefix = strtoupper($shop?->initial ?: 'ORD').'-'
+            .Carbon::parse($order->business_date)->format('dm').'-';
+
+        $used = static::query()
+            ->where('shop_id', $order->shop_id)
+            ->whereDate('business_date', Carbon::parse($order->business_date)->toDateString())
+            ->where('order_number', 'like', $prefix.'%')
+            ->lockForUpdate()
+            ->pluck('order_number');
+
+        $next = $used->map(fn ($n) => (int) substr($n, strlen($prefix)))->max() + 1;
+
+        while (static::query()->where('order_number', $prefix.str_pad($next, 4, '0', STR_PAD_LEFT))->exists()) {
+            $next++;
+        }
+
+        return $prefix.str_pad($next, 4, '0', STR_PAD_LEFT);
     }
 
     public function shop(): BelongsTo
