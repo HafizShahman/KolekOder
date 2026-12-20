@@ -5,6 +5,7 @@
         "shop": {
             "business_type": "null",
             "created_at": "string",
+            "duitnow_qr": "null",
             "id": "int",
             "initial": "string",
             "is_active": "bool",

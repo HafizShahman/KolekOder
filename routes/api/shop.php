@@ -95,6 +95,8 @@ Route::middleware(['auth:sanctum', 'role:shop', 'shop.can', 'subscribed'])->pref
         Route::put('/settings/ordering', [OrderingController::class, 'update']);
         Route::get('/settings/payments', [PaymentSettingsController::class, 'show']);
         Route::put('/settings/payments', [PaymentSettingsController::class, 'update']);
+        Route::post('/settings/payments/qr', [PaymentSettingsController::class, 'uploadQr']);
+        Route::delete('/settings/payments/qr', [PaymentSettingsController::class, 'removeQr']);
         Route::post('/settings/tables', [OrderingController::class, 'store'])->middleware('plan:tables');
         Route::put('/settings/tables/{table}', [OrderingController::class, 'updateTable']);
         Route::post('/settings/tables/{table}/rotate', [OrderingController::class, 'rotate']);

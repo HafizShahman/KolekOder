@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domain\Catalog\ShopDuitnowQr;
 use App\Domain\Catalog\ShopLogo;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
@@ -15,7 +16,7 @@ class Shop extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['user_id', 'shop_name', 'initial', 'notification_sound', 'shop_address', 'color_setting', 'day_start_time', 'is_active', 'redemption_threshold', 'redemption_reward', 'operation_hours', 'tables_enabled', 'pickup_scheduling_enabled', 'pickup_slot_minutes', 'pickup_lead_minutes', 'pickup_slot_capacity', 'pay_at_counter', 'plan_id', 'trial_ends_at', 'closures', 'phone', 'business_type', 'grace_extended_until', 'onboarded_at'];
+    protected $fillable = ['user_id', 'shop_name', 'initial', 'notification_sound', 'shop_address', 'color_setting', 'day_start_time', 'is_active', 'redemption_threshold', 'redemption_reward', 'operation_hours', 'tables_enabled', 'pickup_scheduling_enabled', 'pickup_slot_minutes', 'pickup_lead_minutes', 'pickup_slot_capacity', 'pay_at_counter', 'counter_card', 'counter_qr', 'duitnow_qr_path', 'plan_id', 'trial_ends_at', 'closures', 'phone', 'business_type', 'grace_extended_until', 'onboarded_at'];
 
     public const BUSINESS_TYPES = ['food_beverage', 'bakery_cafe', 'retail', 'services', 'other'];
 
@@ -23,9 +24,9 @@ class Shop extends Model
      * The API has always sent the logo as "shop_logo"; it is now the public
      * URL of the file at logo_path instead of a base64 data URI.
      */
-    protected $appends = ['shop_logo'];
+    protected $appends = ['shop_logo', 'duitnow_qr'];
 
-    protected $hidden = ['logo_path'];
+    protected $hidden = ['logo_path', 'duitnow_qr_path'];
 
     protected $casts = [
         'color_setting' => 'array',
@@ -35,6 +36,8 @@ class Shop extends Model
         'tables_enabled' => 'boolean',
         'pickup_scheduling_enabled' => 'boolean',
         'pay_at_counter' => 'boolean',
+        'counter_card' => 'boolean',
+        'counter_qr' => 'boolean',
         'trial_ends_at' => 'date',
         'grace_extended_until' => 'date',
         'onboarded_at' => 'datetime',
@@ -65,6 +68,11 @@ class Shop extends Model
     public function staff(): HasMany
     {
         return $this->hasMany(ShopStaff::class);
+    }
+
+    protected function duitnowQr(): Attribute
+    {
+        return Attribute::get(fn () => app(ShopDuitnowQr::class)->url($this->duitnow_qr_path));
     }
 
     protected function shopLogo(): Attribute
