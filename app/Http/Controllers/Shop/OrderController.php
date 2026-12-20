@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Shop;
 use App\Domain\Orders\OrderQuery;
 use App\Domain\Orders\OrderService;
 use App\Domain\Orders\OrderStatus;
+use App\Domain\Orders\ShopClosedException;
 use App\Domain\Staff\ShopPermission;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Shop\StoreShopOrderRequest;
@@ -55,7 +56,13 @@ class OrderController extends Controller
 
     public function apiStore(StoreShopOrderRequest $request)
     {
-        $order = $this->orders->placeShopOrder($request->user()->shop, $request->validated(), $request->user());
+        try {
+            $order = $this->orders->placeShopOrder($request->user()->shop, $request->validated(), $request->user());
+        } catch (ShopClosedException) {
+            return response()->json([
+                'message' => 'Your shop is closed right now, so orders can\'t be taken. Change your opening hours in Settings to open the shop.',
+            ], 422);
+        }
 
         return response()->json([
             'message' => 'Order created successfully!',

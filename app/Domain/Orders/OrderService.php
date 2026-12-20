@@ -64,9 +64,16 @@ class OrderService
      * An order keyed in by the shop at the counter.
      *
      * @param  array{items: array, customer_id?: int|null, notes?: string|null}  $data
+     *
+     * @throws ShopClosedException
      */
     public function placeShopOrder(Shop $shop, array $data, ?User $actor = null): Order
     {
+        // Same rule as the public menu: no orders outside opening hours, except a pre-order for later.
+        if ($shop->isClosed() && empty($data['pickup_at'])) {
+            throw new ShopClosedException;
+        }
+
         $order = DB::transaction(function () use ($shop, $data, $actor) {
             [$items, $totalAmount, $totalCups] = $this->priceItems($shop, $data['items'], onlyAvailable: false);
             $fulfilment = $this->fulfilment($shop, $data);
