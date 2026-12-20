@@ -9,8 +9,11 @@
                 "secondary": "null",
                 "theme": "string"
             },
+            "counter_card": "bool",
+            "counter_qr": "bool",
             "created_at": "string",
             "day_start_time": "string",
+            "duitnow_qr": "null",
             "id": "int",
             "initial": "string",
             "is_active": "bool",

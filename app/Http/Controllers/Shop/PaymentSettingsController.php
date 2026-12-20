@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Shop;
 
 use App\Domain\Audit\Audit;
+use App\Domain\Catalog\ShopDuitnowQr;
 use App\Domain\Payments\GatewayCredentials;
 use App\Domain\Payments\PaymentGateway;
 use App\Http\Controllers\Controller;
@@ -23,6 +24,8 @@ class PaymentSettingsController extends Controller
         $shop = $request->user()->shop;
         $data = $request->validate([
             'pay_at_counter' => 'sometimes|boolean',
+            'counter_card' => 'sometimes|boolean',
+            'counter_qr' => 'sometimes|boolean',
             'online' => 'sometimes|array',
             'online.enabled' => 'sometimes|boolean',
             'online.collection_id' => 'sometimes|string|max:40',
@@ -30,6 +33,10 @@ class PaymentSettingsController extends Controller
             'online.x_signature_key' => 'sometimes|nullable|string|max:100',
             'online.sandbox' => 'sometimes|boolean',
         ]);
+
+        if (($data['counter_qr'] ?? false) && ! $shop->duitnow_qr_path) {
+            throw ValidationException::withMessages(['counter_qr' => 'Upload your DuitNow QR image first.']);
+        }
 
         $account = ShopPaymentAccount::firstWhere('shop_id', $shop->id);
         $online = $data['online'] ?? null;
@@ -69,7 +76,7 @@ class PaymentSettingsController extends Controller
             throw ValidationException::withMessages(['pay_at_counter' => 'Keep pay at the counter on until online payment is connected.']);
         }
         $before = $this->state($shop);
-        $shop->update(['pay_at_counter' => $counter]);
+        $shop->update(['pay_at_counter' => $counter] + array_intersect_key($data, ['counter_card' => 1, 'counter_qr' => 1]));
         $after = $this->state($shop->fresh());
 
         $changes = [];
@@ -82,9 +89,34 @@ class PaymentSettingsController extends Controller
         if ($before['pay_at_counter'] !== $after['pay_at_counter']) {
             $changes[] = 'pay at counter '.($after['pay_at_counter'] ? 'on' : 'off');
         }
+        foreach (['counter_card' => 'card at the counter', 'counter_qr' => 'DuitNow QR at the counter'] as $key => $label) {
+            if ($before[$key] !== $after[$key]) {
+                $changes[] = $label.' '.($after[$key] ? 'on' : 'off');
+            }
+        }
         $changes && app(Audit::class)->record('updated payments', ucfirst(implode(', ', $changes)), $shop);
 
         return response()->json(['message' => 'Payment settings saved.'] + $after);
+    }
+
+    /** The shop's own DuitNow QR image (a screenshot from their banking app). */
+    public function uploadQr(Request $request, ShopDuitnowQr $qr)
+    {
+        $request->validate(['qr' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048']);
+        $shop = $request->user()->shop;
+        $qr->replace($shop, $request->file('qr'));
+        app(Audit::class)->record('updated payments', 'DuitNow QR image uploaded', $shop);
+
+        return response()->json(['message' => 'DuitNow QR saved.'] + $this->state($shop->fresh()));
+    }
+
+    public function removeQr(Request $request, ShopDuitnowQr $qr)
+    {
+        $shop = $request->user()->shop;
+        $qr->remove($shop);
+        app(Audit::class)->record('updated payments', 'DuitNow QR image removed', $shop);
+
+        return response()->json(['message' => 'DuitNow QR removed.'] + $this->state($shop->fresh()));
     }
 
     private function state($shop): array
@@ -93,6 +125,9 @@ class PaymentSettingsController extends Controller
 
         return [
             'pay_at_counter' => (bool) $shop->pay_at_counter,
+            'counter_card' => (bool) $shop->counter_card,
+            'counter_qr' => (bool) $shop->counter_qr,
+            'duitnow_qr' => $shop->duitnow_qr,
             'online' => [
                 'connected' => (bool) $account,
                 'enabled' => (bool) $account?->is_active,

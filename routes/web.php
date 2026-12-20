@@ -29,7 +29,7 @@ Route::post('password/reset', [ResetPasswordController::class, 'reset'])->name('
 */
 Route::get('storage/{path}', function (string $path) {
     $disk = Storage::disk('public');
-    abort_unless(preg_match('#^(shop-logos|product-images)/[A-Za-z0-9._-]+$#', $path) && $disk->exists($path), 404);
+    abort_unless(preg_match('#^(shop-logos|product-images|duitnow-qr)/[A-Za-z0-9._-]+$#', $path) && $disk->exists($path), 404);
 
     return $disk->response($path, null, ['Cache-Control' => 'public, max-age=31536000, immutable']);
 })->where('path', '.*');
