@@ -75,7 +75,7 @@ class OrderingController extends Controller
     private function payload(Shop $shop): array
     {
         return [
-            'settings' => $shop->only(['tables_enabled', 'pickup_scheduling_enabled', 'pickup_slot_minutes', 'pickup_lead_minutes', 'pickup_slot_capacity']),
+            'settings' => $shop->only(['tables_enabled', 'pickup_scheduling_enabled', 'pickup_slot_minutes', 'pickup_lead_minutes', 'pickup_slot_capacity', 'skip_preparing']),
             'tables' => $this->tables->forShop($shop)->map(fn ($t) => $this->row($shop, $t))->values(),
         ];
     }

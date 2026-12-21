@@ -39,7 +39,7 @@ class PublicShopController extends Controller
                 'id', 'shop_name', 'initial', 'shop_logo', 'shop_address',
                 'color_setting', 'redemption_threshold', 'redemption_reward', 'is_active',
                 'operation_hours', 'day_start_time', 'tables_enabled', 'pickup_scheduling_enabled',
-                'closures', 'phone',
+                'closures', 'phone', 'skip_preparing',
             ]),
             // How customers can pay at checkout.
             'payments' => ['online' => $payments->onlineAvailable($shop), 'counter' => (bool) $shop->pay_at_counter || ! $payments->onlineAvailable($shop)],
