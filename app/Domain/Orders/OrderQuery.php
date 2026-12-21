@@ -65,15 +65,18 @@ class OrderQuery
             ->get();
     }
 
-    /** Average seconds from start to ready for today's orders, or null. */
+    /**
+     * Average seconds from start to ready for today's orders, or null.
+     * An order that went straight from New to Ready (no Preparing step)
+     * counts from when it was placed.
+     */
     public function averagePrepSeconds(Shop $shop): ?int
     {
         $times = Order::where('shop_id', $shop->id)
-            ->whereNotNull('preparing_at')
             ->whereNotNull('ready_at')
             ->where('ready_at', '>=', now()->startOfDay())
-            ->get(['preparing_at', 'ready_at'])
-            ->map(fn (Order $o) => $o->preparing_at->diffInSeconds($o->ready_at));
+            ->get(['created_at', 'preparing_at', 'ready_at'])
+            ->map(fn (Order $o) => ($o->preparing_at ?? $o->created_at)->diffInSeconds($o->ready_at));
 
         return $times->isEmpty() ? null : (int) round($times->avg());
     }

@@ -89,6 +89,7 @@
                     "shop_address": "string",
                     "shop_logo": "null",
                     "shop_name": "string",
+                    "skip_preparing": "bool",
                     "tables_enabled": "bool",
                     "updated_at": "string",
                     "user_id": "int"
