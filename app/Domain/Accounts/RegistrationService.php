@@ -3,6 +3,7 @@
 namespace App\Domain\Accounts;
 
 use App\Domain\Billing\SubscriptionService;
+use App\Domain\Notifications\ClientEmailService;
 use App\Models\Plan;
 use App\Models\Shop;
 use App\Models\User;
@@ -54,6 +55,8 @@ class RegistrationService
         if ($planSlug && ($plan = Plan::where('slug', $planSlug)->where('is_active', true)->first())) {
             $shop = app(SubscriptionService::class)->changePlan($shop, $plan);
         }
+
+        app(ClientEmailService::class)->welcomeNewShop($shop);
 
         return $shop;
     }
