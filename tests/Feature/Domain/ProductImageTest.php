@@ -117,6 +117,20 @@ class ProductImageTest extends TestCase
         Storage::disk('public')->assertMissing($second);
     }
 
+    public function test_photos_can_be_up_to_1_mb(): void
+    {
+        $shop = Shop::factory()->create();
+        Sanctum::actingAs($shop->user);
+        $product = Product::factory()->for($shop)->create();
+        $body = fn (int $kb) => ['name' => 'Kopi', 'price' => 3, 'image' => UploadedFile::fake()->image('a.png')->size($kb)];
+        $json = ['Accept' => 'application/json'];
+
+        $this->post('/api/v1/shop/settings/products', $body(1024), $json)->assertCreated();
+        $this->post('/api/v1/shop/settings/products', $body(1025), $json)->assertUnprocessable()->assertJsonValidationErrors('image');
+        $this->post("/api/v1/shop/settings/products/{$product->id}", ['_method' => 'PUT'] + $body(1024), $json)->assertOk();
+        $this->post("/api/v1/shop/settings/products/{$product->id}", ['_method' => 'PUT'] + $body(1025), $json)->assertUnprocessable()->assertJsonValidationErrors('image');
+    }
+
     public function test_public_menu_sends_the_photo_url(): void
     {
         $shop = Shop::factory()->create(['initial' => 'KOPI']);
