@@ -3,12 +3,15 @@
 namespace App\Domain\Billing;
 
 use App\Domain\Audit\Audit;
+use App\Domain\Payments\GatewayCredentials;
+use App\Domain\Platform\PlatformSettings;
 use App\Domain\Staff\StaffService;
 use App\Models\Invoice;
 use App\Models\Plan;
 use App\Models\Shop;
 use App\Models\ShopSubscription;
 use App\Models\ShopTable;
+use App\Models\User;
 use App\Notifications\InvoiceReminder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
@@ -80,6 +83,56 @@ class SubscriptionService
         return $grace && $grace->gte($today)
             ? new SubscriptionState(SubscriptionState::PAST_DUE, $paidThrough, $grace, $trial)
             : new SubscriptionState(SubscriptionState::SUSPENDED, $paidThrough, $grace, $trial);
+    }
+
+    /** Whether a plan invoice can be paid online (platform Billplz verified and switched on). */
+    public function onlinePayment(): bool
+    {
+        return config('kolekoder.billing.online_payment') && GatewayCredentials::platform() !== null;
+    }
+
+    /** Who an owner emails to renew: the support address, else the system owner. */
+    public function contactEmail(): ?string
+    {
+        return app(PlatformSettings::class)->get('support_email')
+            ?: User::where('role', 'system_owner')->orderBy('id')->value('email');
+    }
+
+    /**
+     * What a shop has to pay now: it is in grace, suspended, or its period or
+     * trial ends within the invoice window. Null when nothing is due.
+     *
+     * @return array{plan: string, amount: float, due_date: string|null, invoice_number: string|null, contact_email: string|null, online_payment: bool}|null
+     */
+    public function renewalNotice(Shop $shop): ?array
+    {
+        $state = $this->state($shop);
+        if (in_array($state->status, [SubscriptionState::NONE, SubscriptionState::FREE], true)) {
+            return null;
+        }
+
+        $end = $this->periodEnd($shop);
+        $overdue = in_array($state->status, [SubscriptionState::PAST_DUE, SubscriptionState::SUSPENDED], true);
+        if (! $overdue && (! $end || $end->gt(today()->addDays(config('kolekoder.billing.invoice_days_before'))))) {
+            return null;
+        }
+
+        $open = $shop->invoices()->with('plan:id,name')->where('status', Invoice::OPEN)->orderBy('period_start')->first();
+        // A paused shop has no date left to meet, so none is shown.
+        $due = match ($state->status) {
+            SubscriptionState::PAST_DUE => $state->graceUntil,
+            SubscriptionState::SUSPENDED => null,
+            default => $end,
+        };
+
+        return [
+            'plan' => $open?->plan?->name ?? $shop->plan->name,
+            'amount' => (float) ($open?->amount ?? $shop->plan->price),
+            'due_date' => $due?->toDateString(),
+            'invoice_number' => $open?->number,
+            'contact_email' => $this->contactEmail(),
+            'online_payment' => $this->onlinePayment(),
+        ];
     }
 
     /** The day the current paid period or trial ends (null: nothing to bill). */
@@ -268,7 +321,7 @@ class SubscriptionService
 
     private function remind(Shop $shop, Invoice $invoice): void
     {
-        $shop->user?->notify(new InvoiceReminder($invoice, $this->state($shop)));
+        $shop->user?->notify(new InvoiceReminder($invoice, $this->state($shop), $this->onlinePayment(), $this->contactEmail()));
         $invoice->update(['reminded_at' => now()]);
     }
 

@@ -31,7 +31,7 @@ class EnsureSubscriptionActive
 
         if ($shop && ! $allowed && ! $this->subscriptions->state($shop)->usable()) {
             return response()->json([
-                'message' => 'Your KolekOder plan is unpaid. Pay the open invoice in Billing to carry on.',
+                'message' => 'Your KolekOder plan is unpaid. Open Billing to see how to renew.',
                 'code' => 'subscription_suspended',
             ], 402);
         }

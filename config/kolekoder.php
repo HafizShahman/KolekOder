@@ -12,5 +12,8 @@ return [
         // Reminder emails go out when an invoice is still open this many days before it is due, and on grace.
         'remind_days_before' => [3, 1],
         'period_months' => 1,
+        // Plan payment through the platform Billplz account. Off until Billplz has
+        // verified it: owners are asked to email the admin to renew instead.
+        'online_payment' => (bool) env('KOLEKODER_ONLINE_PAYMENT', false),
     ],
 ];

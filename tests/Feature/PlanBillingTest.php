@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Domain\Billing\SubscriptionService;
 use App\Domain\Billing\SubscriptionState;
 use App\Domain\Payments\BillplzGateway;
+use App\Domain\Platform\PlatformSettings;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Plan;
@@ -98,6 +99,7 @@ class PlanBillingTest extends TestCase
     public function test_invoice_paid_online_through_the_platform_billplz_account(): void
     {
         config(['billplz.platform' => ['api_key' => 'k', 'x_signature_key' => 'S-platform', 'collection_id' => 'c', 'sandbox' => true]]);
+        config(['kolekoder.billing.online_payment' => true]);
         Http::fake(['*/v3/bills' => Http::response(['id' => 'inv1', 'url' => 'https://www.billplz-sandbox.com/bills/inv1', 'paid' => false, 'state' => 'due'])]);
         $this->billing()->changePlan($this->shop, $this->plan('pro'));
         $invoice = $this->billing()->issue($this->shop->fresh('plan'), today()->addDays(14));
@@ -114,6 +116,63 @@ class PlanBillingTest extends TestCase
 
         $this->assertSame(Invoice::PAID, $invoice->fresh()->status);
         $this->assertSame('2027-01-14', $this->shop->subscriptions()->first()->valid_until->toDateString());
+    }
+
+    public function test_renewal_notice_from_invoice_window_through_grace_and_suspension(): void
+    {
+        User::factory()->create(['role' => 'system_owner', 'email' => 'admin@kolekoder.test']);
+        $this->billing()->changePlan($this->shop, $this->plan('pro')); // trial starts
+        Sanctum::actingAs($this->shop->user);
+        $end = $this->shop->fresh()->trial_ends_at->copy();
+
+        // Eight days left: nothing yet. Seven: plan, amount and who to email.
+        Carbon::setTestNow($end->copy()->subDays(8)->setTime(9, 0));
+        $this->getJson('/api/v1/shop/billing/status')->assertOk()->assertJsonPath('renewal', null);
+        Carbon::setTestNow($end->copy()->subDays(7)->setTime(9, 0));
+        $this->getJson('/api/v1/shop/billing/status')->assertOk()
+            ->assertJsonPath('renewal.plan', 'Pro')
+            ->assertJsonPath('renewal.amount', 89)
+            ->assertJsonPath('renewal.due_date', $end->toDateString())
+            ->assertJsonPath('renewal.contact_email', 'admin@kolekoder.test')
+            ->assertJsonPath('renewal.online_payment', false);
+
+        // Grace: due by the end of grace, with the invoice number; the support address wins.
+        $this->billing()->runBilling();
+        app(PlatformSettings::class)->update(['support_email' => 'help@kolekoder.test']);
+        Carbon::setTestNow($end->copy()->addDays(2)->setTime(9, 0));
+        $this->getJson('/api/v1/shop/billing')->assertOk()
+            ->assertJsonPath('subscription.status', 'past_due')
+            ->assertJsonPath('renewal.due_date', $end->copy()->addDays(7)->toDateString())
+            ->assertJsonPath('renewal.invoice_number', Invoice::firstOrFail()->number)
+            ->assertJsonPath('renewal.contact_email', 'help@kolekoder.test')
+            ->assertJsonPath('can_pay_online', false);
+
+        Carbon::setTestNow($end->copy()->addDays(20)->setTime(9, 0));
+        $this->getJson('/api/v1/shop/billing/status')->assertOk()
+            ->assertJsonPath('subscription.status', 'suspended')
+            ->assertJsonPath('renewal.plan', 'Pro')
+            ->assertJsonPath('renewal.due_date', null);
+    }
+
+    public function test_online_payment_stays_off_until_switched_on_and_the_email_asks_for_the_admin(): void
+    {
+        config(['billplz.platform' => ['api_key' => 'k', 'x_signature_key' => 's', 'collection_id' => 'c', 'sandbox' => true]]);
+        User::factory()->create(['role' => 'system_owner', 'email' => 'admin@kolekoder.test']);
+        Http::fake();
+        $this->billing()->changePlan($this->shop, $this->plan('pro'));
+        $invoice = $this->billing()->sendReminder($this->shop->fresh('plan'));
+
+        Sanctum::actingAs($this->shop->user);
+        $this->postJson("/api/v1/shop/billing/invoices/{$invoice->id}/pay")->assertUnprocessable();
+        Http::assertNothingSent();
+
+        Notification::assertSentTo($this->shop->user, InvoiceReminder::class, function (InvoiceReminder $n) use ($invoice) {
+            $mail = $n->toMail($this->shop->user);
+            $text = implode(' ', array_merge($mail->introLines, $mail->outroLines));
+
+            return str_contains($text, 'RM 89.00') && str_contains($text, 'admin@kolekoder.test')
+                && str_contains($text, $invoice->number) && str_starts_with($mail->actionUrl, 'mailto:admin@kolekoder.test');
+        });
     }
 
     public function test_plan_limits_gate_staff_kds_tables_and_tiers(): void

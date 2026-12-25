@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Shop;
 
 use App\Domain\Billing\PlanLimits;
 use App\Domain\Billing\SubscriptionService;
-use App\Domain\Payments\GatewayCredentials;
 use App\Domain\Payments\PaymentService;
+use App\Domain\Staff\ShopPermission;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\PlanResource;
 use App\Models\Invoice;
@@ -27,6 +27,8 @@ class BillingController extends Controller
             'plan' => $shop->plan ? $shop->plan->only(['id', 'name', 'slug']) : null,
             'limits' => $this->limits->for($shop),
             'subscription' => $this->subscriptions->state($shop)->toArray(),
+            // The amount to pay is for those who run the shop, not every member.
+            'renewal' => $request->user()->canInShop(ShopPermission::ManageShop) ? $this->subscriptions->renewalNotice($shop) : null,
         ]);
     }
 
@@ -42,7 +44,8 @@ class BillingController extends Controller
             'plans' => PlanResource::collection(Plan::where('is_active', true)->orderBy('sort_order')->orderBy('id')->get()),
             'invoices' => $shop->invoices()->with('plan:id,name')->latest('issued_at')->limit(24)->get()
                 ->map(fn (Invoice $i) => $i->only(['id', 'number', 'amount', 'period_start', 'period_end', 'status', 'issued_at', 'due_at', 'paid_at']) + ['plan' => $i->plan?->name]),
-            'can_pay_online' => GatewayCredentials::platform() !== null,
+            'can_pay_online' => $this->subscriptions->onlinePayment(),
+            'renewal' => $this->subscriptions->renewalNotice($shop),
         ]);
     }
 
@@ -58,6 +61,7 @@ class BillingController extends Controller
     {
         abort_unless($invoice->shop_id === $request->user()->shop->id, 404);
         abort_unless($invoice->status === Invoice::OPEN, 422, 'This invoice is not open.');
+        abort_unless($this->subscriptions->onlinePayment(), 422, 'Online payment is not available yet. Email the admin to renew.');
 
         $payment = $payments->startForInvoice($invoice, $request->user());
 
